@@ -5,6 +5,8 @@
 @layer base {
   body {
     @apply bg-background text-gray-100 font-sans antialiased selection:bg-primary selection:text-white min-h-screen;
+    /* The page reaches under the notch (viewport-fit=cover): keep its content clear of it */
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
     background-image: 
       radial-gradient(at 0% 0%, hsla(0,0%,9%,1) 0, transparent 50%), 
       radial-gradient(at 50% 0%, hsla(0,100%,30%,0.05) 0, transparent 50%), 
@@ -26,3 +28,18 @@
 
 /* ── Video Player ────────────────────── */
 /* Video.js legacy styles removed. Vidstack handles internal styling natively. */
+
+/* The player over the whole visible page, where a phone allows no real full screen on rotation */
+.player-filling {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  width: 100dvw;
+  height: 100dvh;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+html.player-fills-page,
+html.player-fills-page body {
+  overflow: hidden;
+}
