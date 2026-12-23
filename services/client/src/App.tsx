@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { UploadDropzone } from './components/UploadDropzone';
 import { VideoStatusCard } from './components/VideoStatusCard';
-import { VideoPlayer } from './components/VideoPlayer';
+import { VideoPlayer, playlistName } from './components/VideoPlayer';
 import { VideoGallery } from './components/VideoGallery';
 import { uploadDirectly, pollVideoStatus, type VideoData } from './api';
 import { Plus, X, Upload } from 'lucide-react';
@@ -134,7 +134,7 @@ function App() {
               <>
                 <div className="w-full bg-black flex justify-center border-b border-white/5">
                   <div className="w-full max-w-screen-2xl aspect-video max-h-[80vh] flex items-center justify-center">
-                    <VideoPlayer src={`/storage/packaged/${video.id}/manifest.mpd`} videoId={video.id} />
+                    <VideoPlayer src={`/storage/packaged/${video.id}/${playlistName}`} videoId={video.id} />
                   </div>
                 </div>
 

@@ -76,7 +76,10 @@ export class PackagerWorkerService {
 
         // DRM Settings (per-video unique keys)
         args.push('--enable_raw_key_encryption');
-        args.push('--protection_scheme', 'cenc'); 
+        // Safari and iPhones only decrypt cbcs; Chrome plays it as well
+        args.push('--protection_scheme', 'cbcs');
+        // Where native HLS players fetch the key; without it they get no usable key
+        args.push('--hls_key_uri', `/api/videos/${videoId}/drm-key`);
         args.push('--clear_lead', '0');
         args.push('--keys', `label=key1:key_id=${drmKeyId}:key=${drmKey}`);
 

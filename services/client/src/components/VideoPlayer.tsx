@@ -4,6 +4,11 @@ import '@vidstack/react/player/styles/default/layouts/video.css';
 import { MediaPlayer, MediaProvider, isDASHProvider } from '@vidstack/react';
 import { defaultLayoutIcons, DefaultVideoLayout } from '@vidstack/react/player/layouts/default';
 
+// Safari, and every browser on an iPhone, cannot play the encrypted DASH stream but plays HLS itself.
+// canPlayType does not tell them apart: Chrome also answers "maybe" for HLS.
+const needsNativeHLS = navigator.vendor.startsWith('Apple');
+export const playlistName = needsNativeHLS ? 'master.m3u8' : 'manifest.mpd';
+
 interface VideoPlayerProps {
   src: string;
   videoId: string;
@@ -52,6 +57,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({ src, videoId }) => {
         src={src} 
         autoPlay 
         crossOrigin
+        preferNativeHLS={needsNativeHLS}
         onProviderSetup={onProviderSetup}
       >
         <MediaProvider className="border-none rounded-none" />

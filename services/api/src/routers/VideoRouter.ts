@@ -158,6 +158,21 @@ export function createVideoRouter(videoController: VideoController, videoRepo: V
     });
   });
 
+  // 7b. Get the raw 16-byte key (fetched by native HLS players: Safari and iPhones)
+  router.get('/:id/drm-key', async (c) => {
+    const id = c.req.param('id');
+    if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) return c.json({ error: 'Not found' }, 404);
+
+    const video = await videoRepo.getVideo(id);
+    const key = (video?.metadata as any)?.drm_key;
+    if (!key) return c.json({ error: 'Not found' }, 404);
+
+    c.header('Content-Type', 'application/octet-stream');
+    // Packaging a video again gives it a new key
+    c.header('Cache-Control', 'no-store');
+    return c.body(new Uint8Array(Buffer.from(key, 'hex')).buffer);
+  });
+
   // 8. Store video metadata (called by analyzer service)
   router.post('/:id/metadata', async (c) => {
     const id = c.req.param('id');
