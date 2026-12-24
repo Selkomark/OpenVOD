@@ -73,7 +73,7 @@ export function WatchPage() {
               <h1 className="text-[26px] leading-[1.15] tracking-[-0.01em] [overflow-wrap:anywhere] md:text-[32px]">{video.title}</h1>
               <p className="mt-1 text-[15px] text-muted md:mt-[6px]">
                 Filmed {formatDay(video.filmed_at, true)}
-                {names.map((p, i) => <span key={p.id}>{i ? ', ' : ', in '}<Link to={`/playlist/${p.id}`} className="underline decoration-line underline-offset-4 hover:text-accent">{p.name}</Link></span>)}
+                {names.map((p, i) => <span key={p.id}>{i ? ', ' : ', in '}<Link to={`/playlist/${p.id}`} className="-my-[13px] inline-block min-w-[44px] py-[13px] underline decoration-line underline-offset-4 hover:text-accent">{p.name}</Link></span>)}
               </p>
             </div>
             {video.deleted_at
@@ -104,7 +104,7 @@ function Playing({ playlist, videos, id, next }: { playlist: Playlist; videos: V
   const at = videos.findIndex(v => v.id === id);
   return (
     <section className={at === videos.length - 1 ? 'hidden md:block' : ''}>
-      <SectionTitle><span className="md:hidden">Next in </span><Link to={`/playlist/${playlist.id}`} className="hover:text-accent">{playlist.name}</Link></SectionTitle>
+      <SectionTitle><span className="md:hidden">Next in </span><Link to={`/playlist/${playlist.id}`} className="-my-[10px] inline-block min-w-[44px] py-[10px] hover:text-accent">{playlist.name}</Link></SectionTitle>
       <ul className="-mx-2 mt-1 flex flex-col gap-1 xl:max-h-[52vh] xl:overflow-y-auto">
         {videos.map((video, i) => (
           <li key={video.id} className={i <= at ? 'hidden md:block' : ''}>

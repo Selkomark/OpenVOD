@@ -91,7 +91,7 @@ This pipeline deploys W3C ClearKey Encryption via Google's `shaka-packager`.
 ## Running it on a Mac
 
 - **Keep the Mac awake**: `./keep-awake/keep-awake.sh install` installs a small helper that keeps the Mac awake on power while the switch on the settings page is on. `uninstall` removes it.
-- **Copies on a second disk**: off by default. Make a folder on the disk, put these lines in `.env`, run `docker compose up -d` and choose "Use this folder" on the settings page. The API then only starts while the disk is connected.
+- **Copies on a second disk**: off by default. Make a folder on the disk, put these lines in `.env`, run `docker compose up -d --build` and choose "Use this folder" on the settings page. The API then only starts while the disk is connected.
 
 ```bash
 COMPOSE_FILE=docker-compose.yml:docker-compose.second-disk.yml

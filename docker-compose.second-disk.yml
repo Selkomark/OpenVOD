@@ -1,6 +1,6 @@
 # Copies the originals to a folder on a second disk. Off by default.
 #
-# Make a folder on the disk, put these two lines in a file called .env next to this one, and run `docker compose up -d`:
+# Make a folder on the disk, put these two lines in a file called .env next to this one, and run `docker compose up -d --build`:
 #
 #   COMPOSE_FILE=docker-compose.yml:docker-compose.second-disk.yml
 #   SECOND_DISK=/Volumes/Backup/vod

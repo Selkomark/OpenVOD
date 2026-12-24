@@ -40,8 +40,8 @@ export function SecondDiskPart() {
         : disk.state === 'off' ? (
           <>
             <p className="max-w-[62ch] text-muted">Off. To turn it on, make a folder on the disk and put these lines in a file called .env in the folder of vod:</p>
-            <code className="overflow-x-auto whitespace-pre rounded-xl bg-ground px-4 py-3 text-[14px]">{'COMPOSE_FILE=docker-compose.yml:docker-compose.second-disk.yml\nSECOND_DISK=/Volumes/Backup/vod'}</code>
-            <p className="max-w-[62ch] text-muted">Then run <code className="text-ink">docker compose up -d</code> there and come back here. vod then only starts while the disk is connected.</p>
+            <code className="whitespace-pre-wrap rounded-xl [overflow-wrap:anywhere] bg-ground px-4 py-3 text-[14px]">{'COMPOSE_FILE=docker-compose.yml:docker-compose.second-disk.yml\nSECOND_DISK=/Volumes/Backup/vod'}</code>
+            <p className="max-w-[62ch] text-muted">Then run <code className="text-ink">docker compose up -d --build</code> there and come back here. vod then only starts while the disk is connected.</p>
           </>
         ) : disk.state === 'new' ? (
           <>
