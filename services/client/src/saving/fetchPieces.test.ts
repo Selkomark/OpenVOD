@@ -38,7 +38,7 @@ test('loads only the lost piece again', async () => {
 });
 
 test('gives up when the server stays away, or the video is gone', async () => {
-  await expect(get(server(Array(9).fill(new TypeError('network'))).load)).rejects.toThrow('awake');
+  await expect(get(server(Array(9).fill(new TypeError('network'))).load)).rejects.toThrow('server on');
   await expect(get(server([404]).load)).rejects.toThrow('can not be saved');
 });
 
