@@ -1,4 +1,5 @@
 import { ApiClient } from './adapters/ApiClient';
+import { FFprobeAdapter } from './adapters/FFprobeAdapter';
 import { PubSubClient } from './adapters/PubSubClient';
 import { AnalyzerWorkerService } from './services/AnalyzerWorkerService';
 
@@ -11,5 +12,5 @@ console.log('Analyzer Node starting up...');
 const apiClient = new ApiClient(API_URL);
 const pubSubClient = new PubSubClient(PUB_SUB_ENDPOINT, PROJECT_ID);
 
-const worker = new AnalyzerWorkerService(pubSubClient, apiClient);
+const worker = new AnalyzerWorkerService(pubSubClient, apiClient, new FFprobeAdapter());
 await worker.start();

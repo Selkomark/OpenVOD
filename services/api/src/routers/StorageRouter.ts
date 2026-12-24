@@ -11,6 +11,7 @@ const RULES: [RegExp, string][] = [
   [new RegExp(`^/packaged/${ID}/[a-z0-9]+\\.mp4$`), 'no-cache'],
   // Not encrypted, so only the visitor's own browser keeps them
   [new RegExp(`^/thumbnails/${ID}/\\d+p/\\d+\\.jpeg$`), 'private, max-age=86400'],
+  [new RegExp(`^/covers/${ID}/[0-9a-f]{16}\\.jpg$`), 'private, max-age=86400'],
 ];
 
 export function createStorageRouter(storageRoot: string) {

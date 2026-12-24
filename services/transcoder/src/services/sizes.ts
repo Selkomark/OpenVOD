@@ -1,0 +1,4 @@
+const SIZES = [2160, 1440, 1080, 720, 480, 360, 240, 144];
+
+/** The sizes to make of a video: none larger than the video itself */
+export const sizesFor = (height: number) => SIZES.filter(size => size <= height);

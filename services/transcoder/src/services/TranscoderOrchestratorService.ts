@@ -1,6 +1,7 @@
 import { ApiClient } from '../adapters/ApiClient';
 import { PubSubClient } from '../adapters/PubSubClient';
 import { FFmpegAdapter } from '../adapters/FFmpegAdapter';
+import { sizesFor } from './sizes';
 
 export class TranscoderOrchestratorService {
   constructor(
@@ -22,8 +23,7 @@ export class TranscoderOrchestratorService {
         await this.apiClient.updateStatus(payload.videoId, 'TRANSCODING');
 
         const originalHeight = await this.ffmpegAdapter.getVideoHeight(payload.diskPath);
-        const standardResolutions = [2160, 1440, 1080, 720, 480, 360, 240, 144];
-        const targets = standardResolutions.filter(r => r <= originalHeight);
+        const targets = sizesFor(originalHeight);
         console.log(`[Orchestrator] Source height=${originalHeight}, targets=${JSON.stringify(targets)}`);
 
         await this.apiClient.postRenditionTargets(payload.videoId, targets);

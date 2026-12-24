@@ -37,8 +37,8 @@ export function describeProgress(
 
   const moved = history.filter(h => !h.details?.startsWith(AUTO_RECOVERED)).pop();
   const moves = [new Date(moved?.timestamp ?? video.created_at).getTime()];
-  // Transcoding can take long, but its worker reports every half minute
-  if (video.status === 'TRANSCODING') moves.push(new Date(video.updated_at).getTime());
+  // These can take long, but their workers report
+  if (video.status === 'TRANSCODING' || video.status === 'PACKAGING') moves.push(new Date(video.updated_at).getTime());
   return { step: video.status, stalled: now - Math.max(...moves) > USUAL_TIME };
 }
 

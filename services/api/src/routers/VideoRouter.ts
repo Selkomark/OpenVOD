@@ -6,18 +6,21 @@ import { UpdateStatusSchema } from '../controllers/VideoController';
 import type { VideoRepository } from '../repositories/VideoRepository';
 import { PubSubAdapter } from '../adapters/PubSubAdapter';
 import type { VideoStatus } from '../db/types';
+import type { LibraryService } from '../services/LibraryService';
+import type { TranscodeProgress } from '../services/transcodeProgress';
+import { prepare } from './answers';
 import { AUTO_RECOVERED, describeProgress, resumeFrom } from '../services/progress';
 
 const HEX = (length: number) => z.string().regex(new RegExp(`^[0-9a-f]{${length}}$`));
 const PackageSchema = z.object({ version: HEX(16), keyId: HEX(32), key: HEX(32) });
 
+// Part of a size that is converted, 0 to 1
+const HeartbeatSchema = z.object({ resolution: z.number().int().positive(), done: z.number() });
+
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
-// Videos packaged before there were versions are in the folder itself
-const streamPath = (video: any) => ['/storage/packaged', video.id, video.metadata?.package].filter(Boolean).join('/');
-
-export function createVideoRouter(videoController: VideoController, videoRepo: VideoRepository, pubSubAdapter?: PubSubAdapter) {
-  const router = new Hono();
+export function createVideoRouter(videoController: VideoController, videoRepo: VideoRepository, pubSubAdapter: PubSubAdapter | undefined, library: LibraryService, transcoding: TranscodeProgress) {
+  const router = prepare(new Hono());
 
   // Sends the queue event of a stopped step again. The status is set first: a quick worker must not be overwritten.
   const resume = async (video: any, step: VideoStatus, details: string): Promise<VideoStatus> => {
@@ -48,17 +51,16 @@ export function createVideoRouter(videoController: VideoController, videoRepo: V
     }
   });
 
-  router.get('/', async (c) => {
-    const videos = await videoRepo.getAllVideos();
-    return c.json(videos.map(video => ({ ...video, stream_path: streamPath(video) })));
-  });
-
   // 2. Webhook/Callback for Rust Workers
   router.post('/:id/status', zValidator('json', UpdateStatusSchema), async (c) => {
     const id = c.req.param('id');
     const { status, details } = c.req.valid('json');
-    await videoRepo.updateStatus(id, status, details);
+    if (!UUID.test(id) || !(await videoRepo.updateStatus(id, status, details))) return c.json({ error: 'Not found' }, 404);
 
+    if (status === 'PACKAGED') {
+        // It plays now, whatever happens to the leftovers
+        await library.removeUnneededConverted(id).catch(err => console.error(`Could not remove converted files of ${id}:`, err));
+    }
     if (status === 'PACKAGED' && pubSubAdapter) {
         const video = await videoRepo.getVideo(id);
         if (video) {
@@ -76,6 +78,8 @@ export function createVideoRouter(videoController: VideoController, videoRepo: V
     const id = c.req.param('id');
     if (!UUID.test(id)) return c.json({ error: 'Not found' }, 404);
     await videoRepo.touch(id);
+    const report = HeartbeatSchema.safeParse(await c.req.json().catch(() => null));
+    if (report.success) transcoding.report(id, report.data.resolution, report.data.done);
     return c.json({ success: true });
   });
 
@@ -89,7 +93,7 @@ export function createVideoRouter(videoController: VideoController, videoRepo: V
     const STALL_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes
     try {
       const timeSinceUpdate = Date.now() - new Date(video.updated_at as string | Date).getTime();
-      if (timeSinceUpdate > STALL_TIMEOUT_MS && !['ERROR', 'READY_TO_PUBLISH', 'PUBLISHED'].includes(video.status)) {
+      if (timeSinceUpdate > STALL_TIMEOUT_MS && !video.deleted_at && !['ERROR', 'READY_TO_PUBLISH', 'PUBLISHED'].includes(video.status)) {
         console.log(`[Recovery] Video ${id} stalled in ${video.status}.`);
         video.status = await resume(video, video.status, `${AUTO_RECOVERED} after no progress in ${video.status}`);
       }
@@ -97,11 +101,7 @@ export function createVideoRouter(videoController: VideoController, videoRepo: V
       console.error("[Recovery] Validation block failed natively:", e);
     }
 
-    return c.json({
-      ...video,
-      stream_path: streamPath(video),
-      progress: describeProgress(video, await videoRepo.getHistory(id)),
-    });
+    return c.json(library.view(video, await videoRepo.getHistory(id)));
   });
 
   // 3b. Try again after a failed or stalled step
@@ -132,6 +132,7 @@ export function createVideoRouter(videoController: VideoController, videoRepo: V
     
     const isFullyComplete = await videoRepo.markRenditionComplete(id, resolution);
     if (isFullyComplete) {
+        transcoding.forget(id);
         await videoRepo.updateStatus(id, 'TRANSCODED', 'All renditions generated');
         if (pubSubAdapter) {
             await pubSubAdapter.publishEvent('package_task', { videoId: id });
@@ -201,8 +202,18 @@ export function createVideoRouter(videoController: VideoController, videoRepo: V
     if (!video) return c.json({ error: 'Not found' }, 404);
 
     const existing: any = video.metadata || {};
-    await videoRepo.updateMetadata(id, { ...existing, ...body });
+    const { filmed_at, ...found } = body;
+    await videoRepo.updateMetadata(id, { ...existing, ...found });
+    await library.setFilmedAt(id, filmed_at);
     console.log(`Stored metadata for video ${id}`);
+    return c.json({ success: true });
+  });
+
+  // 9. The filming date alone, for videos from before there was one (called by the analyzer's backfill)
+  router.post('/:id/filmed-at', async (c) => {
+    const id = c.req.param('id');
+    if (!UUID.test(id)) return c.json({ error: 'Not found' }, 404);
+    await library.setFilmedAt(id, (await c.req.json()).filmed_at);
     return c.json({ success: true });
   });
 

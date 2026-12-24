@@ -12,7 +12,11 @@ import { createVideoRouter } from './routers/VideoRouter';
 import { UploadService } from './services/UploadService';
 import { createUploadRouter } from './routers/UploadRouter';
 import { createStorageRouter } from './routers/StorageRouter';
-import path from 'path';
+import { LibraryService } from './services/LibraryService';
+import { TranscodeProgress } from './services/transcodeProgress';
+import { LibraryController } from './controllers/LibraryController';
+import { createLibraryRouter } from './routers/LibraryRouter';
+import { onlyFromOwnPages } from './routers/answers';
 
 const app = new Hono();
 // Removed logger due to bun resolution error
@@ -33,17 +37,25 @@ await pubSubAdapter.initializeClusterTopics();
 
 const videoService = new VideoService(videoRepo, storageAdapter, pubSubAdapter);
 const videoController = new VideoController(videoService);
-const videoRouter = createVideoRouter(videoController, videoRepo, pubSubAdapter);
+const transcoding = new TranscodeProgress();
+const library = new LibraryService(videoRepo, storageAdapter, transcoding);
+const videoRouter = createVideoRouter(videoController, videoRepo, pubSubAdapter, library, transcoding);
 
 const uploadService = new UploadService(videoRepo, pubSubAdapter, storageRoot);
-const cleanUp = () => uploadService.removeAbandoned().catch(err => console.error('Could not remove abandoned uploads:', err));
+const cleanUp = async () => {
+  await uploadService.removeAbandoned().catch(err => console.error('Could not remove abandoned uploads:', err));
+  await library.emptyExpired().catch(err => console.error('Could not empty the trash:', err));
+  await library.sweepPurged().catch(err => console.error('Could not remove the files of deleted videos:', err));
+};
 cleanUp();
 setInterval(cleanUp, 60 * 60 * 1000);
 
 // Mount router
+app.use('/api/*', onlyFromOwnPages);
 app.route('/storage', createStorageRouter(storageRoot));
 app.route('/api/uploads', createUploadRouter(uploadService));
 app.route('/api/videos', videoRouter);
+app.route('/api', createLibraryRouter(new LibraryController(library)));
 
 app.get('/health', (c) => c.json({ status: 'ok' }));
 
