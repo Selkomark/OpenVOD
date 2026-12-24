@@ -133,7 +133,7 @@ function App() {
               <>
                 <div className="w-full bg-black flex justify-center border-b border-white/5">
                   <div className="w-full max-w-screen-2xl aspect-video max-h-[80vh] flex items-center justify-center">
-                    <VideoPlayer src={`/storage/packaged/${video.id}/${playlistName}`} videoId={video.id} />
+                    <VideoPlayer src={`${video.stream_path}/${playlistName}`} videoId={video.id} />
                   </div>
                 </div>
 

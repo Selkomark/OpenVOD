@@ -11,18 +11,11 @@ import { VideoController } from './controllers/VideoController';
 import { createVideoRouter } from './routers/VideoRouter';
 import { UploadService } from './services/UploadService';
 import { createUploadRouter } from './routers/UploadRouter';
+import { createStorageRouter } from './routers/StorageRouter';
 import path from 'path';
 
 const app = new Hono();
 // Removed logger due to bun resolution error
-app.get('/storage/*', async (c) => {
-  const urlPath = new URL(c.req.url).pathname;
-  const file = Bun.file('/app' + urlPath);
-  if (await file.exists()) {
-    return new Response(file);
-  }
-  return c.notFound();
-});
 
 // Bootstrapping Dependencies
 const pubsubClient = new PubSub({ 
@@ -48,6 +41,7 @@ cleanUp();
 setInterval(cleanUp, 60 * 60 * 1000);
 
 // Mount router
+app.route('/storage', createStorageRouter(storageRoot));
 app.route('/api/uploads', createUploadRouter(uploadService));
 app.route('/api/videos', videoRouter);
 

@@ -4,7 +4,8 @@ export interface VideoData {
   gcs_path: string;
   size_bytes: string;
   status: 'UPLOADED' | 'ANALYZING' | 'TRANSCODING' | 'TRANSCODED' | 'PACKAGING' | 'PACKAGED' | 'THUMBNAILING' | 'READY_TO_PUBLISH' | 'PUBLISHED' | 'ERROR';
-  /** Only on a single video */
+  /** Folder of the playlists. Only on a single video, as is the progress */
+  stream_path?: string;
   progress?: {
     step: VideoData['status'];
     failure?: string;

@@ -57,3 +57,19 @@ test('workers can report that they analyze or failed', async () => {
   }
   expect(seen).toEqual(['ANALYZING', 'ERROR']);
 });
+
+test('a new package takes effect with its keys, and the player is told where it is', async () => {
+  const video: any = { id: withKey, status: 'PUBLISHED', metadata: { width: 640 }, created_at: new Date(), updated_at: new Date() };
+  const app = createVideoRouter({} as any, {
+    getVideo: async () => video, getHistory: async () => [], updateMetadata: async (_: string, m: any) => { video.metadata = m; },
+  } as any);
+  const path = async () => (await (await app.request(`/${withKey}`)).json() as any).stream_path;
+  const store = (body: any) => app.request(`/${withKey}/package`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const pack = { version: '0123456789abcdef', keyId: 'a'.repeat(32), key: 'b'.repeat(32) };
+
+  expect(await path()).toBe(`/storage/packaged/${withKey}`);
+  expect((await store({ ...pack, version: '../../ingest' })).status).toBe(400);
+  expect((await store(pack)).status).toBe(200);
+  expect(await path()).toBe(`/storage/packaged/${withKey}/0123456789abcdef`);
+  expect(video.metadata).toEqual({ width: 640, package: pack.version, drm_key_id: pack.keyId, drm_key: pack.key });
+});

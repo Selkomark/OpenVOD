@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
+import { z } from 'zod';
 import type { VideoController } from '../controllers/VideoController';
 import { UpdateStatusSchema } from '../controllers/VideoController';
 import type { VideoRepository } from '../repositories/VideoRepository';
@@ -7,7 +8,13 @@ import { PubSubAdapter } from '../adapters/PubSubAdapter';
 import type { VideoStatus } from '../db/types';
 import { AUTO_RECOVERED, describeProgress, resumeFrom } from '../services/progress';
 
+const HEX = (length: number) => z.string().regex(new RegExp(`^[0-9a-f]{${length}}$`));
+const PackageSchema = z.object({ version: HEX(16), keyId: HEX(32), key: HEX(32) });
+
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+// Videos packaged before there were versions are in the folder itself
+const streamPath = (video: any) => ['/storage/packaged', video.id, video.metadata?.package].filter(Boolean).join('/');
 
 export function createVideoRouter(videoController: VideoController, videoRepo: VideoRepository, pubSubAdapter?: PubSubAdapter) {
   const router = new Hono();
@@ -90,7 +97,11 @@ export function createVideoRouter(videoController: VideoController, videoRepo: V
       console.error("[Recovery] Validation block failed natively:", e);
     }
 
-    return c.json({ ...video, progress: describeProgress(video, await videoRepo.getHistory(id)) });
+    return c.json({
+      ...video,
+      stream_path: streamPath(video),
+      progress: describeProgress(video, await videoRepo.getHistory(id)),
+    });
   });
 
   // 3b. Try again after a failed or stalled step
@@ -130,20 +141,15 @@ export function createVideoRouter(videoController: VideoController, videoRepo: V
     return c.json({ success: true, isFullyComplete });
   });
 
-  // 6. Store DRM keys for a video (called by packager)
-  router.post('/:id/drm-keys', async (c) => {
+  // 6. A new package is complete: its folder and its keys take effect together (called by packager)
+  router.post('/:id/package', zValidator('json', PackageSchema), async (c) => {
     const id = c.req.param('id');
-    const { keyId, key } = await c.req.json();
-    
-    const video = await videoRepo.getVideo(id);
+    const { version, keyId, key } = c.req.valid('json');
+
+    const video = UUID.test(id) ? await videoRepo.getVideo(id) : undefined;
     if (!video) return c.json({ error: 'Not found' }, 404);
 
-    const md: any = video.metadata || {};
-    md.drm_key_id = keyId;
-    md.drm_key = key;
-
-    await videoRepo.updateMetadata(id, md);
-    console.log(`Stored DRM keys for video ${id}`);
+    await videoRepo.updateMetadata(id, { ...video.metadata, package: version, drm_key_id: keyId, drm_key: key });
     return c.json({ success: true });
   });
 

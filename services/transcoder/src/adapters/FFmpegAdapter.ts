@@ -57,6 +57,9 @@ export class FFmpegAdapter {
         // Browsers do not play the 10-bit video of HDR recordings
         '-pix_fmt', 'yuv420p',
         '-preset', 'veryfast',
+        // A key frame every 6 seconds, at the same place in all sizes: there the packager cuts and players switch
+        '-force_key_frames', 'expr:gte(t,n_forced*6)',
+        '-sc_threshold', '0',
         '-c:a', 'aac',
         outputPath
       ], FFMPEG_STDIO);
