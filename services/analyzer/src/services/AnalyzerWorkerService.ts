@@ -1,14 +1,17 @@
 import { exec } from 'child_process';
 import { promisify } from 'util';
 import type { ApiClient } from '../adapters/ApiClient';
+import type { FFprobeAdapter } from '../adapters/FFprobeAdapter';
 import type { PubSubClient } from '../adapters/PubSubClient';
+import { filmedAt } from './filmedAt';
 
 const execAsync = promisify(exec);
 
 export class AnalyzerWorkerService {
   constructor(
     private pubSubClient: PubSubClient,
-    private apiClient: ApiClient
+    private apiClient: ApiClient,
+    private ffprobe: FFprobeAdapter
   ) {}
 
   async start(): Promise<void> {
@@ -72,6 +75,8 @@ export class AnalyzerWorkerService {
           codec,
           has_audio: hasAudio,
           audio_codec: audioCodec,
+          // Without one the API takes the day of the upload
+          filmed_at: await this.ffprobe.tags(diskPath).then(filmedAt, () => null),
         };
 
         console.log(`[Analyzer] ${videoId}: ${width}x${height}, ${duration.toFixed(1)}s, codec=${codec}, audio=${hasAudio ? audioCodec : 'none'}`);

@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
-import { PIECE, RequestError, runUpload, type Transport } from './runUpload';
+import { nextPiece, RequestError, runUpload, type Transport } from './runUpload';
 
+const PIECE = 4 * 1024 * 1024;
 const file = new Blob([new Uint8Array(PIECE * 2 + 10)]);
 
 /** An API that keeps the pieces, and fails or loses its answer where a test says so */
@@ -27,7 +28,7 @@ function fakeApi(stored = 0) {
 }
 
 const run = (api: Transport, waits: number[] = [], signal = new AbortController().signal) =>
-  runUpload('id', file, { transport: api, signal, onProgress: () => {}, onWaiting: () => {}, wait: async ms => { waits.push(ms); } });
+  runUpload('id', file, { transport: api, size: () => PIECE, signal, onProgress: () => {}, onWaiting: () => {}, wait: async ms => { waits.push(ms); } });
 
 test('continues with the piece that the API does not have yet', async () => {
   const api = fakeApi(PIECE);
@@ -68,7 +69,14 @@ test('stops when cancelled', async () => {
   const api = fakeApi();
   const cancel = new AbortController();
   api.before = [new RequestError(0)];
-  const upload = runUpload('id', file, { transport: api, signal: cancel.signal, onProgress: () => {}, onWaiting: () => {}, wait: async () => cancel.abort() });
+  const upload = runUpload('id', file, { transport: api, size: () => PIECE, signal: cancel.signal, onProgress: () => {}, onWaiting: () => {}, wait: async () => cancel.abort() });
   await expect(upload).rejects.toThrow();
   expect(api.sent).toEqual([]);
+});
+
+test('sends pieces of about three seconds', () => {
+  const MB = 1024 * 1024;
+  expect(nextPiece(MB, 1000)).toBe(3 * MB);
+  expect(nextPiece(MB, 60_000)).toBe(MB / 2);
+  expect(nextPiece(MB, 0)).toBe(8 * MB);
 });

@@ -6,7 +6,8 @@
   "scripts": {
     "predev": "bun run src/migrate.ts",
     "dev": "bun --watch src/index.ts",
-    "test": "bun test"
+    "test": "bun test",
+    "remove-converted": "bun src/removeConverted.ts"
   },
   "dependencies": {
     "hono": "^4.1.0",

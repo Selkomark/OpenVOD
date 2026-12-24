@@ -24,6 +24,19 @@ export class ApiClient {
     await this.post(`/${videoId}/status`, payload);
   }
 
+  /** Tells that a long step is still running */
+  async heartbeat(videoId: string): Promise<void> {
+    await this.post(`/${videoId}/heartbeat`, {});
+  }
+
+  /** Null when the video was deleted meanwhile */
+  async getVideo(videoId: string): Promise<{ metadata: { target_resolutions?: number[]; package?: string } } | null> {
+    const res = await fetch(`${this.baseUrl}/${videoId}`);
+    if (res.status === 404) return null;
+    if (!res.ok) throw new Error(`The API did not answer: ${res.status}`);
+    return res.json() as any;
+  }
+
   /** Makes this package the one that plays. Fails loudly: without it the new files are of no use. */
   async storePackage(videoId: string, version: string, keyId: string, key: string): Promise<void> {
     const res = await fetch(`${this.baseUrl}/${videoId}/package`, {
