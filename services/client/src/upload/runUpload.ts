@@ -11,7 +11,17 @@ export interface Transport {
   finish(id: string): Promise<{ id: string }>;
 }
 
-export const PIECE = 4 * 1024 * 1024;
+/** Thrown when the browser can no longer read the file: it was moved, or a phone has removed its temporary copy */
+export class UnreadableFile extends Error {}
+
+const MB = 1024 * 1024;
+export const FIRST_PIECE = MB;
+/** What a refresh can lose at most, in time. Sending less at once would waste a slow connection on waiting. */
+const PIECE_TAKES = 3000;
+
+/** The next piece, so that each takes about three seconds, whatever the connection */
+export const nextPiece = (bytes: number, ms: number) => Math.round(Math.min(8 * MB, Math.max(MB / 2, (bytes / Math.max(ms, 1)) * PIECE_TAKES)));
+
 const LONGEST_WAIT = 30_000;
 
 // 409 means that the API is at another position: ask for it and go on from there
@@ -46,26 +56,30 @@ export async function retrying<T>(work: (progressed: () => void) => Promise<T>, 
 
 interface Options extends Patience {
   transport: Transport;
-  onProgress: (bytes: number) => void;
+  /** How much was sent, and how much of that the API has for certain */
+  onProgress: (bytes: number, stored: number) => void;
+  size?: typeof nextPiece;
 }
 
 /** Sends the rest of the file and finishes the upload. Goes on from whatever the API already has. */
-export function runUpload(id: string, file: Blob, { transport, onProgress, ...patience }: Options) {
+export function runUpload(id: string, file: Blob, { transport, onProgress, size = nextPiece, ...patience }: Options) {
   const { signal, onWaiting } = patience;
+  let piece = size(FIRST_PIECE, PIECE_TAKES);
   return retrying(async (progressed) => {
     let offset = await transport.offset(id);
     while (offset < file.size) {
       signal.throwIfAborted();
-      onProgress(offset);
-      const from = offset;
-      offset = await transport.send(id, from, file.slice(from, from + PIECE), sent => {
+      onProgress(offset, offset);
+      const [from, started] = [offset, Date.now()];
+      offset = await transport.send(id, from, file.slice(from, from + piece), sent => {
         onWaiting(false);
-        onProgress(from + sent);
+        onProgress(from + sent, from);
       }, signal);
+      piece = size(offset - from, Date.now() - started);
       progressed();
     }
     signal.throwIfAborted();
-    onProgress(file.size);
+    onProgress(file.size, file.size);
     return transport.finish(id);
   }, patience);
 }

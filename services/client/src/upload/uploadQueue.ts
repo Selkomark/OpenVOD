@@ -1,5 +1,5 @@
 import type { KeptFiles } from './keptFiles';
-import { RequestError, retrying, runUpload, type Transport } from './runUpload';
+import { RequestError, retrying, UnreadableFile, runUpload, type Transport } from './runUpload';
 
 /** What the browser remembers of an upload */
 interface Remembered {
@@ -11,6 +11,8 @@ interface Remembered {
   size: number;
   type: string;
   fingerprint: string | null;
+  /** What the API has for certain, so that a refresh shows it at once */
+  stored: number;
   /** Set once everything has arrived */
   videoId?: string;
 }
@@ -19,8 +21,15 @@ export interface Upload extends Remembered {
   /** needs-file: the browser kept no copy, so the visitor has to choose the file again */
   phase: 'next' | 'sending' | 'waiting' | 'needs-file' | 'failed' | 'done';
   sent: number;
-  secondsLeft?: number;
+  /** Bytes a second, once there is enough to measure */
+  speed?: number;
   error?: string;
+  /** The browser has no copy (yet), so a refresh would need the file again */
+  unsafe?: boolean;
+  /** The API no longer had the parts from before */
+  startedOver?: boolean;
+  /** Chosen to continue this upload, but it is another file */
+  other?: File;
 }
 
 export interface QueueState {
@@ -50,6 +59,7 @@ export const MAX_SIZE = 2 * 1024 ** 3;
 export const KEEP_AT_MOST = 4 * 1024 ** 3;
 const SHOW_EVERY = 200;
 const SPEED_OVER = 15_000;
+const COPY_TAKES = 2000;
 
 /** Uploads one file after another. The list, and copies of the first files, survive a refresh. */
 export class UploadQueue {
@@ -57,14 +67,23 @@ export class UploadQueue {
   private readonly listeners = new Set<() => void>();
   private readonly files = new Map<string, Blob>();
   private readonly copied = new Set<string>();
+  /** These are sent from the copy, not from the file that was chosen */
+  private readonly fromCopy = new Set<string>();
+  /** The browser refused to keep these */
+  private readonly noCopy = new Set<string>();
   private readonly closing = new AbortController();
   private running: { key: string; control: AbortController } | null = null;
   private copying = false;
   private ready = false;
+  private started: () => void = () => {};
+  private readonly opened = new Promise<void>(resolve => { this.started = resolve; });
   /** Called when a file has arrived and its video exists */
   onDone: () => void = () => {};
 
-  constructor(private readonly around: Surroundings) {}
+  constructor(private readonly around: Surroundings) {
+    // Before anything is asked, so that the first thing a visitor sees after a refresh is how far it was
+    this.state = { uploads: this.read(), elsewhere: false };
+  }
 
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
@@ -76,6 +95,7 @@ export class UploadQueue {
     try {
       await this.around.alone(() => this.set({ ...this.state, elsewhere: true }), this.closing.signal);
     } catch { return; } // Closed while waiting
+    // Again: another tab may have gone on until now
     const uploads = this.read();
     const keys = new Set(uploads.map(u => u.key));
     for (const key of await this.around.kept.keys()) {
@@ -84,14 +104,16 @@ export class UploadQueue {
     for (const upload of uploads) {
       if (upload.videoId) continue;
       const file = await this.around.kept.get(upload.key, upload.size);
-      if (file) this.files.set(upload.key, file); else upload.phase = 'needs-file';
+      if (file) this.useCopy(upload.key, file); else upload.phase = 'needs-file';
     }
     if (this.closing.signal.aborted) return;
     this.ready = true;
     this.set({ uploads, elsewhere: false });
+    this.started();
+    try { this.around.storage.removeItem(OLD_KEY); } catch { /* No storage */ }
     this.next();
     for (const { key, id, phase } of uploads) {
-      if (phase === 'needs-file' && id) this.around.transport.offset(id).then(sent => this.change(key, { sent }), () => {});
+      if (phase === 'needs-file' && id) this.around.transport.offset(id).then(sent => this.change(key, { sent, stored: sent }), () => {});
     }
   }
 
@@ -102,23 +124,52 @@ export class UploadQueue {
 
   /** Adds files at the end. One that an earlier upload still needs goes on with that one. */
   async add(files: File[]) {
-    if (!this.ready || !files.length) return;
+    if (!files.length) return;
+    // Chosen in the first moment after the page has opened
+    await this.opened;
     if (this.state.uploads.every(u => u.phase === 'done')) this.set({ ...this.state, uploads: [] });
     for (const file of files) {
       const fingerprint = await this.around.fingerprint(file).catch(() => null);
       const known = this.state.uploads.find(u => u.phase !== 'done' && u.size === file.size && u.fingerprint === fingerprint && (fingerprint || u.name === file.name));
       if (known) {
         this.files.set(known.key, file);
-        if (known.phase === 'needs-file' || known.phase === 'failed') this.change(known.key, { phase: 'next', error: undefined });
+        this.fromCopy.delete(known.key);
+        if (known.phase === 'needs-file' || known.phase === 'failed') this.change(known.key, { phase: 'next', error: undefined, other: undefined });
       } else {
-        const upload: Upload = { key: newKey(), id: null, name: file.name, size: file.size, type: file.type, fingerprint, phase: 'next', sent: 0 };
+        const upload: Upload = { key: newKey(), id: null, name: file.name, size: file.size, type: file.type, fingerprint, phase: 'next', sent: 0, stored: 0 };
         if (file.size > MAX_SIZE) Object.assign(upload, { phase: 'failed', error: 'This file is larger than 2 GB, so vod can not take it.' });
         else this.files.set(upload.key, file);
         this.set({ ...this.state, uploads: [...this.state.uploads, upload] });
       }
+      void this.keepCopies();
       this.next();
     }
+  }
+
+  /**
+   * Goes on with an upload whose file is gone from the browser. Parts of different files are never joined:
+   * if this is another one, the visitor decides.
+   */
+  async continueWith(key: string, file: File) {
+    await this.opened;
+    const upload = this.find(key);
+    if (!upload) return;
+    const fingerprint = await this.around.fingerprint(file).catch(() => null);
+    const same = upload.size === file.size && upload.fingerprint === fingerprint && (fingerprint || upload.name === file.name);
+    if (!same) return this.change(key, { other: file });
+    this.files.set(key, file);
+    this.fromCopy.delete(key);
+    this.change(key, { phase: 'next', other: undefined });
     void this.keepCopies();
+    this.next();
+  }
+
+  /** Uploads the other file from its start, in place of the one that can not go on */
+  async startOver(key: string) {
+    const other = this.find(key)?.other;
+    if (!other) return;
+    await this.remove(key);
+    await this.add([other]);
   }
 
   canRetry = (upload: Upload) => upload.phase === 'failed' && this.files.has(upload.key);
@@ -131,7 +182,7 @@ export class UploadQueue {
   /** Stops an upload, or takes a finished one off the list. Its video stays. */
   async remove(key: string) {
     const upload = this.find(key);
-    if (!upload) return;
+    if (!upload || !this.ready) return;
     if (this.running?.key === key) { this.running.control.abort(); this.running = null; }
     this.set({ ...this.state, uploads: this.state.uploads.filter(u => u.key !== key) });
     this.next();
@@ -153,15 +204,24 @@ export class UploadQueue {
 
   private async run(key: string, file: Blob, signal: AbortSignal) {
     const { transport, create, cancel, wait } = this.around;
-    const patience = { signal, wait, onWaiting: (waiting: boolean) => { if (!signal.aborted) this.change(key, { phase: waiting ? 'waiting' : 'sending' }); } };
-    const speed = new Speed();
+    let speed = new Speed();
+    const patience = {
+      signal, wait,
+      onWaiting: (waiting: boolean) => {
+        if (signal.aborted) return;
+        // The time without a connection says nothing about the speed after it
+        if (waiting) { speed = new Speed(); this.change(key, { phase: 'waiting', speed: undefined }); }
+        else if (this.find(key)?.phase !== 'sending') this.change(key, { phase: 'sending' });
+      },
+    };
     let shown = 0;
-    const onProgress = (sent: number) => {
+    let known = -1;
+    const onProgress = (sent: number, stored: number) => {
       const now = Date.now();
       speed.add(now, sent);
-      if (signal.aborted || (now - shown < SHOW_EVERY && sent < file.size)) return;
-      shown = now;
-      this.change(key, { sent, secondsLeft: speed.secondsFor(file.size - sent) });
+      if (signal.aborted || (now - shown < SHOW_EVERY && sent < file.size && stored === known)) return;
+      [shown, known] = [now, stored];
+      this.change(key, { sent, stored, speed: speed.get(now) });
     };
     try {
       this.change(key, { phase: 'sending' });
@@ -174,13 +234,13 @@ export class UploadQueue {
         }
         try {
           const video = await runUpload(id, file, { ...patience, transport, onProgress });
-          this.change(key, { phase: 'done', videoId: video.id, sent: size, secondsLeft: undefined });
+          this.change(key, { phase: 'done', videoId: video.id, sent: size, stored: size, speed: undefined });
           break;
         } catch (err) {
           // The API has removed the pieces after a day. The file is here, so it starts again.
           if (signal.aborted || !again || !(err instanceof RequestError && err.status === 404)) throw err;
           id = null;
-          this.change(key, { id, sent: 0 });
+          this.change(key, { id, sent: 0, stored: 0, speed: undefined, startedOver: true });
         }
       }
       this.onDone();
@@ -188,35 +248,56 @@ export class UploadQueue {
       void this.keepCopies();
     } catch (err: any) {
       if (signal.aborted) return;
-      this.change(key, { phase: 'failed', error: err.message, secondsLeft: undefined });
-      await this.dropCopy(key);
+      if (err instanceof UnreadableFile) {
+        // Safari also says this while the page is closing, so the copy has to stay
+        const copy = this.fromCopy.has(key) ? null : await this.around.kept.get(key, file.size);
+        if (copy) this.useCopy(key, copy); else this.files.delete(key);
+        this.change(key, { phase: copy ? 'next' : 'needs-file', speed: undefined, unsafe: false });
+      } else {
+        this.change(key, { phase: 'failed', error: err.message, speed: undefined });
+        await this.dropCopy(key);
+      }
     }
     if (this.running?.key === key) this.running = null;
     this.next();
   }
 
-  /** Copies the files that come next, as many as there is room for */
+  /** Copies the files that come next, as many as there is room for, and marks those without a copy */
   private async keepCopies() {
     if (this.copying) return;
     this.copying = true;
-    try {
-      for (;;) {
-        let room = KEEP_AT_MOST;
-        const upload = this.state.uploads
-          .filter(u => this.files.has(u.key) && u.phase !== 'failed' && u.phase !== 'done')
-          .filter(u => (room -= u.size) >= 0)
-          .find(u => !this.copied.has(u.key));
-        if (!upload) return;
-        await this.around.kept.put(upload.key, this.files.get(upload.key)!);
-        this.copied.add(upload.key);
+    for (;;) {
+      let room = KEEP_AT_MOST;
+      const waiting = this.state.uploads.filter(u => this.files.has(u.key) && u.phase !== 'failed' && u.phase !== 'done');
+      const fitting = waiting.filter(u => !this.noCopy.has(u.key) && (room -= u.size) >= 0);
+      for (const upload of waiting) if (!fitting.includes(upload)) this.mark(upload.key, true);
+      const upload = fitting.find(u => !this.copied.has(u.key));
+      if (!upload) break;
+      const { key } = upload;
+      // Mostly it takes a moment, which is not worth a warning
+      const slow = setTimeout(() => this.mark(key, true), COPY_TAKES);
+      try {
+        await this.around.kept.put(key, this.files.get(key)!);
+        this.copied.add(key);
+        this.mark(key, false);
         // Finished or cancelled while copying
-        if (!this.files.has(upload.key)) await this.dropCopy(upload.key);
+        if (!this.files.has(key)) await this.dropCopy(key);
+      } catch (err) {
+        console.warn('No copy of the file for after a refresh:', err);
+        this.noCopy.add(key);
       }
-    } catch (err) {
-      console.warn('No copy of the file for after a refresh:', err);
-    } finally {
-      this.copying = false;
+      clearTimeout(slow);
     }
+    this.copying = false;
+  }
+
+  private mark(key: string, unsafe: boolean) {
+    if (!!this.find(key)?.unsafe !== unsafe) this.change(key, { unsafe });
+  }
+
+  private useCopy(key: string, copy: Blob) {
+    this.files.set(key, copy);
+    this.fromCopy.add(key);
   }
 
   private async forgetFile(key: string) {
@@ -226,6 +307,7 @@ export class UploadQueue {
 
   private async dropCopy(key: string) {
     this.copied.delete(key);
+    this.fromCopy.delete(key);
     await this.around.kept.remove(key);
   }
 
@@ -243,7 +325,7 @@ export class UploadQueue {
 
   private write() {
     const remembered: Remembered[] = this.state.uploads.filter(u => u.phase !== 'failed')
-      .map(({ key, id, name, size, type, fingerprint, videoId }) => ({ key, id, name, size, type, fingerprint, videoId }));
+      .map(({ key, id, name, size, type, fingerprint, stored, videoId }) => ({ key, id, name, size, type, fingerprint, stored, videoId }));
     try {
       const text = JSON.stringify(remembered);
       if (text !== this.around.storage.getItem(KEY)) this.around.storage.setItem(KEY, text);
@@ -253,15 +335,16 @@ export class UploadQueue {
   private read(): Upload[] {
     const parsed = (key: string) => { try { return JSON.parse(this.around.storage.getItem(key) ?? 'null'); } catch { return null; } };
     const old = parsed(OLD_KEY);
-    try { this.around.storage.removeItem(OLD_KEY); } catch { /* No storage */ }
     const remembered: Remembered[] = [...(old?.id ? [{ type: 'video/mp4', ...old, key: old.id }] : []), ...(parsed(KEY) ?? [])];
-    return remembered.map(u => ({ ...u, phase: u.videoId ? 'done' : 'next', sent: u.videoId ? u.size : 0 }));
+    return remembered.map(u => ({ ...u, phase: u.videoId ? 'done' : 'next', stored: u.stored ?? 0, sent: u.videoId ? u.size : u.stored ?? 0 }));
   }
 }
 
 /** From what was sent in the last seconds */
 class Speed {
   private samples: [number, number][] = [];
+  private at = 0;
+  private value?: number;
 
   add(now: number, bytes: number) {
     // Back at an earlier piece after a lost connection
@@ -270,10 +353,13 @@ class Speed {
     while (now - this.samples[0]![0] > SPEED_OVER) this.samples.shift();
   }
 
-  secondsFor(bytes: number) {
-    const [first, last] = [this.samples[0]!, this.samples[this.samples.length - 1]!];
+  /** Calculated once a second, so that it can be read */
+  get(now: number) {
+    const first = this.samples[0]!;
+    const last = this.samples[this.samples.length - 1]!;
     const seconds = (last[0] - first[0]) / 1000;
-    return seconds > 3 && last[1] > first[1] ? bytes / ((last[1] - first[1]) / seconds) : undefined;
+    if (seconds > 3 && now - this.at > 1000) [this.at, this.value] = [now, (last[1] - first[1]) / seconds || undefined];
+    return this.value;
   }
 }
 

@@ -15,6 +15,10 @@ export function formatSize(bytes: number) {
   return `${Math.max(1, Math.round(bytes / 1e3))} KB`;
 }
 
+export function formatSpeed(bytesPerSecond: number) {
+  return bytesPerSecond < 1e6 ? `${Math.max(1, Math.round(bytesPerSecond / 1e3))} KB/s` : `${(bytesPerSecond / 1e6).toFixed(1)} MB/s`;
+}
+
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 /** "Jun 6, 2026" from "2026-06-06", without a time zone that could change the day */

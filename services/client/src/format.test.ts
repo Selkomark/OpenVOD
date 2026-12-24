@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { count, formatDay, formatDuration, formatSize, formatTimeLeft, formatRemaining } from './format';
+import { count, formatDay, formatDuration, formatSize, formatSpeed, formatTimeLeft, formatRemaining } from './format';
 
 test('durations', () => {
   expect([0, 42.9, 504, 3723, -1].map(formatDuration)).toEqual(['0:00', '0:42', '8:24', '1:02:03', '0:00']);
@@ -18,4 +18,8 @@ test('time left and counts', () => {
 
 test('tells what is left of a video', () => {
   expect([20, 312, 3540, 7260].map(formatRemaining)).toEqual(['20 sec left', '5 min left', '59 min left', '2 h 1 min left']);
+});
+
+test('speed', () => {
+  expect([8_420_000, 640_300, 12].map(formatSpeed)).toEqual(['8.4 MB/s', '640 KB/s', '1 KB/s']);
 });

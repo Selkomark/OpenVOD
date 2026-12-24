@@ -1,4 +1,4 @@
-import { RequestError, type Transport } from './runUpload';
+import { RequestError, UnreadableFile, type Transport } from './runUpload';
 
 const BASE = '/api/uploads';
 const SILENCE = 30_000;
@@ -40,7 +40,9 @@ export const transport: Transport = {
       let answer: any = null;
       try { answer = JSON.parse(xhr.responseText); } catch { /* no answer, or one that is not from the API */ }
       if (xhr.status === 200 && answer) resolve(answer.offset);
-      else reject(new RequestError(xhr.status === 200 ? 0 : xhr.status, answer?.error));
+      else if (xhr.status && xhr.status !== 200) reject(new RequestError(xhr.status, answer?.error));
+      // Without an answer it was the connection, unless the file itself can not be read
+      else piece.slice(0, 1).arrayBuffer().then(() => reject(new RequestError(0)), () => reject(new UnreadableFile()));
     };
     xhr.open('PATCH', `${BASE}/${id}`);
     xhr.setRequestHeader('Upload-Offset', String(offset));

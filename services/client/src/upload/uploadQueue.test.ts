@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { RequestError } from './runUpload';
+import { RequestError, UnreadableFile } from './runUpload';
 import { summarize } from './summarize';
 import { MAX_SIZE, UploadQueue, type Surroundings } from './uploadQueue';
 
@@ -125,6 +125,72 @@ test('asks for the file again when the browser had no room, and uploads the othe
   expect(w.created).toEqual(['a', 'b']);
 });
 
+test('shows how far it was before anything has answered', async () => {
+  const w = world();
+  w.texts.set('uploads', JSON.stringify([{ key: 'k', id: 'id-a', name: 'a', size: 10, type: 'video/mp4', fingerprint: 'a', stored: 6 }]));
+  w.stored.set('id-a', 7);
+  w.copies.set('k', video('a'));
+  w.gate = never();
+  const queue = new UploadQueue(w.around);
+  expect(queue.getState().uploads[0]).toMatchObject({ phase: 'next', sent: 6 });
+  await queue.open();
+  await settle();
+  // The API had a little more than the browser knew
+  expect(queue.getState().uploads[0]).toMatchObject({ phase: 'sending', sent: 7, stored: 7 });
+  expect(JSON.parse(w.texts.get('uploads')!)[0].stored).toBe(7);
+});
+
+test('never joins another file to an upload, and starts over only when asked', async () => {
+  const w = world();
+  w.texts.set('uploads', JSON.stringify([{ key: 'k', id: 'id-a', name: 'a', size: 10, type: 'video/mp4', fingerprint: 'a', stored: 6 }]));
+  w.stored.set('id-a', 6);
+  const queue = await opened(w);
+  await queue.continueWith('k', video('a', 12));
+  await settle();
+  expect(queue.getState().uploads[0]).toMatchObject({ phase: 'needs-file', sent: 6, other: { size: 12 } });
+  expect(w.stored.get('id-a')).toBe(6);
+  expect(w.created).toEqual([]);
+  await queue.startOver('k');
+  await settle();
+  expect(w.cancelled).toEqual(['id-a']);
+  expect(queue.getState().uploads).toMatchObject([{ phase: 'done', size: 12 }]);
+});
+
+test('says when a refresh would need the file again', async () => {
+  const w = world();
+  w.gate = never();
+  const queue = await opened(w);
+  await queue.add([video('a')]);
+  await settle();
+  expect(queue.getState().uploads[0]!.unsafe).toBeFalsy();
+  w.noRoom = true;
+  await queue.add([video('b')]);
+  await settle();
+  expect(queue.getState().uploads.map(u => !!u.unsafe)).toEqual([false, true]);
+});
+
+test('asks for a file that the phone has removed, without waiting for the network', async () => {
+  const w = world();
+  w.around.transport.send = async () => { throw new UnreadableFile(); };
+  const queue = await opened(w);
+  await queue.add([video('a')]);
+  await settle();
+  expect(phases(queue)).toEqual(['a needs-file']);
+});
+
+test('goes on from the copy when the phone has removed the file, and never throws the copy away', async () => {
+  const w = world();
+  w.gate = never();
+  const { send } = w.around.transport;
+  let broken = 1;
+  const queue = await opened(w);
+  w.around.transport.send = async (...of) => { await new Promise(r => setTimeout(r, 5)); if (broken-- > 0) throw new UnreadableFile(); return send(...of); };
+  await queue.add([video('a')]);
+  await settle();
+  expect(phases(queue)).toEqual(['a sending']);
+  expect(w.copies.size).toBe(1);
+});
+
 test('starts again when the API has thrown the pieces away', async () => {
   const w = world();
   w.gate = never();
@@ -136,6 +202,7 @@ test('starts again when the API has thrown the pieces away', async () => {
   w.gate = Promise.resolve();
   expect(phases(await opened(w))).toEqual(['a done']);
   expect(w.created).toEqual(['a', 'a']);
+  expect((await opened(w)).getState().uploads).toHaveLength(1);
 });
 
 test('cancels the running one, tells the API and takes the next', async () => {
@@ -189,11 +256,14 @@ test('waits while another tab uploads', async () => {
   w.around.alone = (onBusy) => { onBusy(); return new Promise<void>(r => { free = r; }); };
   const queue = new UploadQueue(w.around);
   void queue.open();
-  await queue.add([video('a')]);
+  void queue.add([video('a')]);
+  await settle();
   expect(queue.getState()).toEqual({ uploads: [], elsewhere: true });
   free();
   await settle();
+  // Nothing that was chosen too early is lost
   expect(queue.getState().elsewhere).toBe(false);
+  expect(phases(queue)).toEqual(['a done']);
 });
 
 test('a new choice after everything is done starts a new list', async () => {
@@ -207,7 +277,7 @@ test('a new choice after everything is done starts a new list', async () => {
 });
 
 test('the line at the top', () => {
-  const upload = { key: '', id: null, name: '', type: '', fingerprint: null, size: 100, sent: 0 };
+  const upload = { key: '', id: null, name: '', type: '', fingerprint: null, size: 100, sent: 0, stored: 0 };
   expect(summarize({ uploads: [] })).toBeNull();
   expect(summarize({ uploads: [{ ...upload, phase: 'sending', sent: 48 }] })).toEqual({ text: 'Uploading 48%', part: 0.48 });
   expect(summarize({ uploads: [{ ...upload, phase: 'done', sent: 100 }, { ...upload, phase: 'sending' }] })).toEqual({ text: 'Uploading 2 of 2', part: 0.5 });
