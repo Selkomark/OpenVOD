@@ -1,5 +1,5 @@
 /**
- * Removes the converted files that nobody needs any more, of videos from before vod did so by itself:
+ * Removes the converted files that nobody needs any more, of videos from before OpenVOD did so by itself:
  *   docker compose exec api bun run remove-converted            only lists them
  *   docker compose exec api bun run remove-converted --remove   removes them
  */

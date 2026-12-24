@@ -137,7 +137,7 @@ export class UploadQueue {
         if (known.phase === 'needs-file' || known.phase === 'failed') this.change(known.key, { phase: 'next', error: undefined, other: undefined });
       } else {
         const upload: Upload = { key: newKey(), id: null, name: file.name, size: file.size, type: file.type, fingerprint, phase: 'next', sent: 0, stored: 0 };
-        if (file.size > MAX_SIZE) Object.assign(upload, { phase: 'failed', error: 'This file is larger than 2 GB, so vod can not take it.' });
+        if (file.size > MAX_SIZE) Object.assign(upload, { phase: 'failed', error: 'This file is larger than 2 GB, so OpenVOD can not take it.' });
         else this.files.set(upload.key, file);
         this.set({ ...this.state, uploads: [...this.state.uploads, upload] });
       }

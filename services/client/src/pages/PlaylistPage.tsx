@@ -43,7 +43,7 @@ export function PlaylistPage() {
     notify({ text: `Taken out of ${playlist.name}`, action: { label: 'Undo', run: async () => { await library.setInPlaylist(playlist.id, [video.id], true); await library.orderPlaylist(playlist.id, before); } } });
   };
   const erase = async () => {
-    if (!await confirm({ title: `Delete the playlist “${playlist.name}”?`, text: 'The videos in it stay in vod.', action: 'Delete playlist' })) return;
+    if (!await confirm({ title: `Delete the playlist “${playlist.name}”?`, text: 'The videos in it stay in OpenVOD.', action: 'Delete playlist' })) return;
     if (await library.deletePlaylist(playlist.id)) navigate('/', { replace: true });
   };
 

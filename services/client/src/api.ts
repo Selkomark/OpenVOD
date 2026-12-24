@@ -87,10 +87,10 @@ async function request<T>(path: string, method = 'GET', body?: unknown, keepaliv
   if (body instanceof Blob) init.body = body;
   else if (body !== undefined) { init.body = JSON.stringify(body); init.headers = { 'Content-Type': 'application/json' }; }
 
-  const res = await fetch(`/api${path}`, init).catch(() => { throw new Error('vod could not be reached. Is its server on?'); });
+  const res = await fetch(`/api${path}`, init).catch(() => { throw new Error('OpenVOD could not be reached. Is its server on?'); });
   const answer = await res.json().catch(() => null);
   if (res.status === 404) throw new NotFoundError(answer?.error ?? 'Not found');
-  if (!res.ok || answer === null) throw new Error(answer?.error ?? `vod did not answer (${res.status})`);
+  if (!res.ok || answer === null) throw new Error(answer?.error ?? `OpenVOD did not answer (${res.status})`);
   return answer;
 }
 

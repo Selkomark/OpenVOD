@@ -1,5 +1,5 @@
 /**
- * Reads the filming date of videos that were uploaded before vod kept one:
+ * Reads the filming date of videos that were uploaded before OpenVOD kept one:
  *   docker compose exec analyzer bun src/backfillDates.ts
  * Can run again at any time: a date that is already there stays.
  */

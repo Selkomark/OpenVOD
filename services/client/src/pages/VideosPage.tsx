@@ -81,7 +81,7 @@ export function VideosPage() {
 
       {!videos.length ? <NothingYet /> : (
         <section className="flex flex-col gap-2">
-          <div className={`min-h-[48px] flex-wrap items-center gap-2 ${picked.length || selecting ? 'sticky top-0 z-20 -mx-1 flex bg-ground px-1 py-2' : 'hidden lg:flex'}`}>
+          <div className={`min-h-[48px] flex-wrap items-center gap-2 ${picked.length || selecting ? 'sticky top-[env(safe-area-inset-top)] z-20 -mx-1 flex bg-ground px-1 py-2' : 'hidden lg:flex'}`}>
             {picked.length ? (
               <>
                 <span className="w-full pr-2 font-bold md:w-auto" role="status">{picked.length} selected</span>

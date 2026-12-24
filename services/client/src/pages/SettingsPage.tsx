@@ -51,12 +51,12 @@ function KeepAwake() {
         <SectionTitle id="awake">Keep the server awake on power</SectionTitle>
         <Switch labelledBy="awake" checked={awake?.enabled ?? false} disabled={!awake} onChange={change} />
       </div>
-      <p className="max-w-[62ch] text-muted">Only needed if vod runs on a computer that goes to sleep, such as a laptop. Videos play only while it is awake. This keeps it awake as long as it is on power. Its screen can still turn off.</p>
+      <p className="max-w-[62ch] text-muted">Only needed if OpenVOD runs on a computer that goes to sleep, such as a laptop. Videos play only while it is awake. This keeps it awake as long as it is on power. Its screen can still turn off.</p>
       <p role="status" className="font-semibold">{error || now}</p>
       <p className="max-w-[62ch] text-sm text-muted">Closing the lid of a laptop can still put it to sleep.</p>
       {awake && !awake.helper && (
         <div className="flex flex-col gap-2 border-t border-line pt-4 text-sm">
-          <p className="text-muted">vod runs in containers that can not keep the server awake themselves. On macOS a small helper does it. To install it, run this on the server, in the folder of vod:</p>
+          <p className="text-muted">OpenVOD runs in containers that can not keep the server awake themselves. On macOS a small helper does it. To install it, run this on the server, in the folder of OpenVOD:</p>
           <code className="overflow-x-auto rounded-xl bg-ground px-4 py-3 text-[14px]">./keep-awake/keep-awake.sh install</code>
           <p className="text-muted">There is no helper for Linux. Turn off sleep in the settings of the system instead.</p>
         </div>

@@ -240,7 +240,7 @@ describe.skipIf(!testDatabaseUrl)('library', () => {
     expect(body.disk.free).toBeGreaterThan(0);
   });
 
-  test('another website can not change anything, but vod and its workers can', async () => {
+  test('another website can not change anything, but OpenVOD and its workers can', async () => {
     const id = await add();
     for (const site of ['cross-site', 'same-site']) expect((await call('POST', '/trash', { ids: [id] }, { 'Sec-Fetch-Site': site })).status).toBe(403);
     expect((await call('GET', '/videos', undefined, { 'Sec-Fetch-Site': 'cross-site' })).body.length).toBe(1);

@@ -5,7 +5,7 @@
 #   COMPOSE_FILE=docker-compose.yml:docker-compose.second-disk.yml
 #   SECOND_DISK=/mnt/backup/vod
 #
-# Then open the settings of vod and choose "Use this folder". With these lines vod only starts while the disk is connected.
+# Then open the settings of OpenVOD and choose "Use this folder". With these lines OpenVOD only starts while the disk is connected.
 services:
   api:
     volumes:

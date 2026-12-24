@@ -4,7 +4,7 @@ export const QUALITIES = [2160, 1440, 1080, 720, 480] as const;
 export type Quality = typeof QUALITIES[number];
 const NAME = 'highest_quality';
 
-/** Choices of the visitor for the whole of vod */
+/** Choices of the visitor for the whole of OpenVOD */
 export class SettingsService {
   constructor(private readonly settings: Pick<SettingsRepository, 'get' | 'set'>) {}
 

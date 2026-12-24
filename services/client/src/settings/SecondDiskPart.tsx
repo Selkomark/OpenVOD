@@ -27,7 +27,7 @@ export function SecondDiskPart() {
   const use = async () => {
     const agreed = disk?.state !== 'missing' || await confirm({
       title: 'Use the folder as it is now?', action: 'Use this folder',
-      text: 'Only do this if the right disk is connected. vod then copies all originals there again. Otherwise connect the disk, and it goes on by itself.',
+      text: 'Only do this if the right disk is connected. OpenVOD then copies all originals there again. Otherwise connect the disk, and it goes on by itself.',
     });
     if (agreed) await act(acceptSecondDisk);
   };
@@ -39,13 +39,13 @@ export function SecondDiskPart() {
       {!disk ? <p role="status" className="text-muted">{error || 'Loading…'}</p>
         : disk.state === 'off' ? (
           <>
-            <p className="max-w-[62ch] text-muted">Off. To turn it on, make a folder on the disk and put these lines in a file called .env in the folder of vod:</p>
+            <p className="max-w-[62ch] text-muted">Off. To turn it on, make a folder on the disk and put these lines in a file called .env in the folder of OpenVOD:</p>
             <code className="whitespace-pre-wrap rounded-xl [overflow-wrap:anywhere] bg-ground px-4 py-3 text-[14px]">{'COMPOSE_FILE=docker-compose.yml:docker-compose.second-disk.yml\nSECOND_DISK=/mnt/backup/vod'}</code>
-            <p className="max-w-[62ch] text-muted">Then run <code className="text-ink">docker compose up -d --build</code> there and come back here. vod then only starts while the disk is connected.</p>
+            <p className="max-w-[62ch] text-muted">Then run <code className="text-ink">docker compose up -d --build</code> there and come back here. OpenVOD then only starts while the disk is connected.</p>
           </>
         ) : disk.state === 'new' ? (
           <>
-            <p className="max-w-[62ch] text-muted">The folder is there{disk.disk && `, with ${formatSize(disk.disk.free)} free`}. vod copies every original to it, and each new one once it is ready. It never deletes anything there.</p>
+            <p className="max-w-[62ch] text-muted">The folder is there{disk.disk && `, with ${formatSize(disk.disk.free)} free`}. OpenVOD copies every original to it, and each new one once it is ready. It never deletes anything there.</p>
             <button type="button" className="btn btn-accent self-start" onClick={() => void use()}>Use this folder</button>
           </>
         ) : disk.state === 'missing' ? (

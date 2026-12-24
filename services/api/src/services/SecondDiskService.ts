@@ -53,7 +53,7 @@ export class SecondDiskService {
       await this.disk.mark(name);
     } catch (err) {
       console.error('Could not use the second disk:', err);
-      throw new RequestError(409, 'vod can not write to this folder. Is the disk connected?');
+      throw new RequestError(409, 'OpenVOD can not write to this folder. Is the disk connected?');
     }
     await this.settings.set(NAME, name);
     this.copySoon();
@@ -78,7 +78,7 @@ export class SecondDiskService {
         } catch (err) {
           console.error(`Could not copy the original of ${video.id}:`, err);
           this.now = null;
-          this.error = 'A file could not be copied. vod tries again within an hour.';
+          this.error = 'A file could not be copied. OpenVOD tries again within an hour.';
         }
       }
     }
@@ -121,7 +121,7 @@ export class SecondDiskService {
   private withOriginal = async () => (await this.videos.getAllVideos()).filter(v => !v.original_deleted_at);
 }
 
-/** The name that the file had, so that it can be found without vod, and enough of the id to tell two apart */
+/** The name that the file had, so that it can be found without OpenVOD, and enough of the id to tell two apart */
 export function copyName({ id, filename }: Pick<Video, 'id' | 'filename'>) {
   const stem = filename.replace(/\.[^.]*$/, '').replace(/[/\\:*?"<>|\u0000-\u001f]/g, '_').replace(/^\.+/, '').trim();
   // Disks allow 255 bytes, and a letter can take four

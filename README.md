@@ -90,13 +90,14 @@ This pipeline deploys W3C ClearKey Encryption via Google's `shaka-packager`.
 
 ## Running it on your own server
 
-vod runs in Docker, on Linux as well as on macOS.
+OpenVOD runs in Docker, on Linux as well as on macOS.
 
 - **Processor**: the packager's image contains a program for x86-64. An ARM machine has to emulate it, as Docker Desktop does.
 - **Use HTTPS**: browsers only allow encrypted playback, and copies of unfinished uploads, on `localhost` or over HTTPS. Put a proxy or a tunnel in front of port 5173.
-- **vod has no sign-in**: everyone who can open it can also delete videos. Only let people you trust reach it.
+- **OpenVOD has no sign-in**: everyone who can open it can also delete videos. Only let people you trust reach it.
 - **Close the other ports**: `docker-compose.yml` also publishes the database (5432, with a default password), the queue (8085), the API (3000) and Adminer (8080) on all network interfaces. Docker's own rules can let them through a firewall such as `ufw`. On a server, publish them on `127.0.0.1` only.
 - **Computers that go to sleep**: on macOS, `./keep-awake/keep-awake.sh install` installs a small helper that keeps the computer awake on power while the switch on the settings page is on. `uninstall` removes it. On Linux, turn off sleep in the system.
+- **On the home screen**: on an iPhone, open OpenVOD in Safari, tap Share and choose "Add to Home Screen". The icon is drawn from `services/client/icon/icon.svg` with `bun run icon`.
 - **Copies on a second disk**: off by default. Make a folder on the disk, put these lines in `.env`, run `docker compose up -d --build` and choose "Use this folder" on the settings page. The API then only starts while the disk is connected.
 
 ```bash
