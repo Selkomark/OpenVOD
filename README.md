@@ -2,9 +2,10 @@
 
 This project implements a scalable, event-driven microservices architecture for ingesting, analyzing, transcoding, packaging, and serving DRM-protected video content.
 
-![Video Gallery Demo](./docs/app_gallery_demo.png)
-![Video Player Demo](./docs/app_player_demo.png)
-![Upload Status Demo](./docs/app_upload_status_demo.png)
+![Home](./docs/app_home.jpg)
+![Watching a video](./docs/app_watch.jpg)
+![All videos in one table](./docs/app_videos.jpg)
+![Settings](./docs/app_settings.jpg)
 
 ## Architecture Overview
 
@@ -52,6 +53,7 @@ The system is designed around a PubSub event-driven data pipeline. Each stage of
      - `720p` (HD)
      - `480p` (SD)
      - `360p` (Low)
+   - **Highest quality**: The settings page can limit the largest size for new uploads.
    - **Caveat (Rendition Target Thresholds)**: The orchestrator will *never* upscale. If a 1080p source is uploaded, it skips 4K and 1440p generation. Be mindful that very odd source ratios (e.g., 800x600) will forcefully clamp the ladder to nearest standard sizes to avoid macroblocking artifacting.
    - **Event emitted**: `package_task` (once all individual MP4 renditions are complete)
 
@@ -83,6 +85,18 @@ This pipeline deploys W3C ClearKey Encryption via Google's `shaka-packager`.
 - **Why DASH?**: Unlike standard `.mp4` `<video>` elements, DASH streams allow dynamic resolution shifting (Adaptive Bitrate) and encrypted memory playback.
 - **Caveat (Initialization Timing)**: The dash.js player must be forcefully hooked into the ClearKey protection schema *before* it begins fetching the manifest. The `drm-keys` API endpoint is critical; if the keys are fetched synchronously *after* the DASH engine tries to parse the video fragments, playback will instantly crash.
 - **Apple Devices**: Standard Safari on iOS historically blocks native DASH playback in favor of HLS. Since we are strictly using DASH CENC for ClearKey, playback support on mobile iOS requires `managedMediaSource` (MMS) polyfills or falling back to a non-encrypted `.mp4`. Be aware of this restriction if targeting 100% iOS mobile coverage.
+
+---
+
+## Running it on a Mac
+
+- **Keep the Mac awake**: `./keep-awake/keep-awake.sh install` installs a small helper that keeps the Mac awake on power while the switch on the settings page is on. `uninstall` removes it.
+- **Copies on a second disk**: off by default. Make a folder on the disk, put these lines in `.env`, run `docker compose up -d` and choose "Use this folder" on the settings page. The API then only starts while the disk is connected.
+
+```bash
+COMPOSE_FILE=docker-compose.yml:docker-compose.second-disk.yml
+SECOND_DISK=/Volumes/Backup/vod
+```
 
 ---
 
