@@ -1,4 +1,6 @@
-import type { KeptFiles } from './keptFiles';
+import type { KeptFiles } from '../keeping/keptFiles';
+import { newKey } from '../keeping/newKey';
+import { Speed } from '../keeping/Speed';
 import { RequestError, retrying, UnreadableFile, runUpload, type Transport } from './runUpload';
 
 /** What the browser remembers of an upload */
@@ -58,7 +60,6 @@ export const MAX_SIZE = 2 * 1024 ** 3;
 /** Copies take room on the disk next to the files themselves */
 export const KEEP_AT_MOST = 4 * 1024 ** 3;
 const SHOW_EVERY = 200;
-const SPEED_OVER = 15_000;
 const COPY_TAKES = 2000;
 
 /** Uploads one file after another. The list, and copies of the first files, survive a refresh. */
@@ -339,28 +340,3 @@ export class UploadQueue {
     return remembered.map(u => ({ ...u, phase: u.videoId ? 'done' : 'next', stored: u.stored ?? 0, sent: u.videoId ? u.size : u.stored ?? 0 }));
   }
 }
-
-/** From what was sent in the last seconds */
-class Speed {
-  private samples: [number, number][] = [];
-  private at = 0;
-  private value?: number;
-
-  add(now: number, bytes: number) {
-    // Back at an earlier piece after a lost connection
-    if (bytes < (this.samples[this.samples.length - 1]?.[1] ?? 0)) this.samples = [];
-    this.samples.push([now, bytes]);
-    while (now - this.samples[0]![0] > SPEED_OVER) this.samples.shift();
-  }
-
-  /** Calculated once a second, so that it can be read */
-  get(now: number) {
-    const first = this.samples[0]!;
-    const last = this.samples[this.samples.length - 1]!;
-    const seconds = (last[0] - first[0]) / 1000;
-    if (seconds > 3 && now - this.at > 1000) [this.at, this.value] = [now, (last[1] - first[1]) / seconds || undefined];
-    return this.value;
-  }
-}
-
-const newKey = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;

@@ -12,6 +12,11 @@
     color-scheme: dark;
     -webkit-text-size-adjust: 100%;
   }
+  /* The line about videos on their way to Photos, above the links at the bottom of phones */
+  html { --saving-line: 0px; }
+  @media (max-width: 767px) {
+    html:has(.saving-line) { --saving-line: 52px; }
+  }
   body {
     @apply bg-ground text-ink font-sans text-base antialiased;
     line-height: 1.45;

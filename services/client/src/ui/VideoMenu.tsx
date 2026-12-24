@@ -8,7 +8,8 @@ import { Cover } from './Cover';
 import { Dialog } from './Dialog';
 import { Icon, type IconName } from './Icon';
 import { PlaylistPicker } from './PlaylistDialogs';
-import { keepsInPhotos, SaveButton, SaveDialog } from './SaveDialog';
+import { keepsInPhotos } from '../saving/keepsInPhotos';
+import { SaveButton, SaveDialog } from './SaveDialog';
 
 const device = deviceName();
 const ROW = 'flex min-h-[52px] w-full items-center gap-[14px] text-left text-[17px] font-medium hover:text-accent';

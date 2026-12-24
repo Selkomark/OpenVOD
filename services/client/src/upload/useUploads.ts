@@ -1,26 +1,13 @@
 import { useEffect, useSyncExternalStore } from 'react';
-import { fingerprintOf, keptFiles } from './keptFiles';
+import { aloneWith } from '../keeping/alone';
+import { keptIn } from '../keeping/keptFiles';
+import { fingerprintOf } from './fingerprint';
 import { cancelUpload, createUpload, transport } from './transport';
 import { UploadQueue } from './uploadQueue';
 
-const LOCK = 'vod-uploads';
-
-/** Held until the page closes, or until the queue does */
-function alone(onBusy: () => void, signal: AbortSignal) {
-  if (!navigator.locks) return Promise.resolve(); // Not on plain http
-  return new Promise<void>((resolve, reject) => {
-    const hold = () => new Promise<void>(release => { resolve(); signal.addEventListener('abort', () => release()); });
-    navigator.locks.request(LOCK, { ifAvailable: true }, lock => {
-      if (lock) return hold();
-      onBusy();
-      navigator.locks.request(LOCK, { signal }, hold).catch(reject);
-    }).catch(reject);
-  });
-}
-
 // Outside of the pages: it goes on whatever the visitor looks at
 const queue = new UploadQueue({
-  transport, create: createUpload, cancel: cancelUpload, kept: keptFiles, fingerprint: fingerprintOf, alone,
+  transport, create: createUpload, cancel: cancelUpload, kept: keptIn('uploads'), fingerprint: fingerprintOf, alone: aloneWith('vod-uploads'),
   storage: { getItem: key => localStorage.getItem(key), setItem: (key, text) => localStorage.setItem(key, text), removeItem: key => localStorage.removeItem(key) },
   wait: async (ms) => {
     await new Promise(r => setTimeout(r, ms));
