@@ -1,5 +1,13 @@
 import { expect, test } from 'bun:test';
-import { createVideoRouter } from './VideoRouter';
+import { createVideoRouter as create } from './VideoRouter';
+import { LibraryService } from '../services/LibraryService';
+import { TranscodeProgress } from '../services/transcodeProgress';
+
+const removed: string[] = [];
+const storage = { convertedSizes: async () => [720, 1080], removeConverted: async (id: string, sizes: number[]) => { removed.push(`${id} ${sizes}`); } };
+const transcoding = new TranscodeProgress();
+const createVideoRouter = (controller: any, repo: any, queue?: any) =>
+  create(controller, repo, queue, new LibraryService(repo, storage as any, transcoding), transcoding);
 
 const withKey = '11111111-1111-4111-8111-111111111111';
 const withoutKey = '22222222-2222-4222-8222-222222222222';
@@ -50,7 +58,7 @@ test('tries a failed step again, but not one that is still running', async () =>
 
 test('workers can report that they analyze or failed', async () => {
   const seen: string[] = [];
-  const app = createVideoRouter({} as any, { updateStatus: async (_: string, s: string) => { seen.push(s); } } as any);
+  const app = createVideoRouter({} as any, { updateStatus: async (_: string, s: string) => { seen.push(s); return true; } } as any);
   for (const status of ['ANALYZING', 'ERROR']) {
     const res = await app.request(`/${withKey}/status`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ status }) });
     expect(res.status).toBe(200);
@@ -72,4 +80,43 @@ test('a new package takes effect with its keys, and the player is told where it 
   expect((await store(pack)).status).toBe(200);
   expect(await path()).toBe(`/storage/packaged/${withKey}/0123456789abcdef`);
   expect(video.metadata).toEqual({ width: 640, package: pack.version, drm_key_id: pack.keyId, drm_key: pack.key });
+});
+
+test('once a video is packaged, its leftovers go and its preview pictures are made', async () => {
+  const events: any[] = [];
+  const app = createVideoRouter({} as any, { updateStatus: async () => true, getVideo: async () => ({ id: withKey, gcs_path: 'file:///x.mov', metadata: { target_resolutions: [1080, 720] } }) },
+    { publishEvent: async (topic: string, payload: any) => { events.push([topic, payload.targetResolutions]); } });
+  const report = (status: string) => app.request(`/${withKey}/status`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ status }) });
+  await report('PACKAGING');
+  expect(removed).toEqual([]);
+  await report('PACKAGED');
+  expect(removed).toEqual([`${withKey} 720`]);
+  expect(events).toEqual([['thumbnail_task', [1080, 720]]]);
+});
+
+test('reports about a video that was deleted are refused', async () => {
+  const app = createVideoRouter({} as any, { updateStatus: async () => false } as any);
+  expect((await app.request(`/${withKey}/status`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"status":"PACKAGED"}' })).status).toBe(404);
+});
+
+test('a heartbeat keeps a step alive, and may tell how far it is', async () => {
+  const touched: string[] = [];
+  const app = createVideoRouter({} as any, { touch: async (id: string) => { touched.push(id); } } as any);
+  for (const body of ['{}', '{"resolution":720,"done":0.5}', '']) expect((await app.request(`/${withKey}/heartbeat`, { method: 'POST', body })).status).toBe(200);
+  expect((await app.request('/nonsense/heartbeat', { method: 'POST' })).status).toBe(404);
+  expect(touched.length).toBe(3);
+  expect(transcoding.describe(withKey, [720], []).percent).toBe(50);
+});
+
+test('the analyzer stores what it found, and the date apart from it', async () => {
+  const stored: any = {};
+  const app = createVideoRouter({} as any, {
+    getVideo: async (id: string) => (id === withKey ? { id, metadata: { package: 'p' }, created_at: '2026-01-02T03:04:05Z' } : undefined),
+    updateMetadata: async (_: string, m: any) => { stored.metadata = m; }, setFilmedAtIfEmpty: async (_: string, d: string) => { stored.date = d; },
+  } as any);
+  await app.request(`/${withKey}/metadata`, { method: 'POST', body: '{"width":640,"filmed_at":"2025-06-07"}' });
+  expect(stored).toEqual({ metadata: { package: 'p', width: 640 }, date: '2025-06-07' });
+  await app.request(`/${withKey}/filmed-at`, { method: 'POST', body: '{"filmed_at":null}' });
+  expect(stored.date).toBe('2026-01-02');
+  expect((await app.request(`/${withoutKey}/filmed-at`, { method: 'POST', body: '{}' })).status).toBe(404);
 });

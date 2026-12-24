@@ -1,5 +1,6 @@
 import { exec, spawn, type StdioOptions } from 'child_process';
 import { promisify } from 'util';
+import { partDone } from '../services/progressLine';
 
 const execAsync = promisify(exec);
 
@@ -40,13 +41,15 @@ export class FFmpegAdapter {
     }
   }
 
-  async transcodeVideo(diskPath: string, outputPath: string, resolution: number): Promise<void> {
+  async transcodeVideo(diskPath: string, outputPath: string, resolution: number, onProgress: (done: number) => void = () => {}): Promise<void> {
+    const duration = await this.getVideoDuration(diskPath);
     // The resolution is the shorter side. ffmpeg decides which one that is, after it has turned a phone's video upright.
     const vfScale = `scale=w='if(gte(iw,ih),-2,${resolution})':h='if(gte(iw,ih),${resolution},-2)'`;
 
     return new Promise((resolve, reject) => {
       const ffmpeg = spawn('ffmpeg', [
         '-v', 'error',
+        '-progress', 'pipe:1',
         '-y',
         '-i', diskPath,
         // The first audio track only: iPhones add a spatial one that ffmpeg would pick but cannot decode
@@ -61,8 +64,15 @@ export class FFmpegAdapter {
         '-force_key_frames', 'expr:gte(t,n_forced*6)',
         '-sc_threshold', '0',
         '-c:a', 'aac',
+        // Its index first, so that a saved copy opens at once
+        '-movflags', '+faststart',
         outputPath
-      ], FFMPEG_STDIO);
+      ], { stdio: ['ignore', 'pipe', 'inherit'] });
+
+      ffmpeg.stdout!.on('data', (data) => {
+        const done = partDone(data.toString(), duration);
+        if (done !== null) onProgress(done);
+      });
 
       ffmpeg.on('close', (code) => {
         if (code === 0) resolve();

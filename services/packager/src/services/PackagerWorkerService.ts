@@ -4,6 +4,7 @@ import { ShakaAdapter } from '../adapters/ShakaAdapter';
 import path from 'path';
 import fs from 'fs/promises';
 import crypto from 'crypto';
+import { missingSizes } from './missingSizes';
 
 export class PackagerWorkerService {
   constructor(
@@ -20,17 +21,30 @@ export class PackagerWorkerService {
     subscription.on('message', async (message) => {
       let videoId: string | null = null;
       let outputDir: string | null = null;
+      let heartbeat: ReturnType<typeof setInterval> | undefined;
       try {
         const payload = JSON.parse(message.data.toString());
         videoId = payload.videoId;
         console.log(`Executing Packaging task for video: ${videoId}`);
 
-        await this.apiClient.updateStatus(videoId!, 'PACKAGING');
-
-        // Artificial delay
-        await new Promise(r => setTimeout(r, 2500));
-
         const inputDir = path.join(this.storageRootPath, 'transcoded', videoId!);
+        const video = await this.apiClient.getVideo(videoId!);
+        if (!video) {
+          console.log(`Video ${videoId} was deleted, nothing to package.`);
+          message.ack();
+          return;
+        }
+        // Most converted files go once a video is packaged. Packaging what is left would lose its other sizes.
+        const missing = missingSizes(video.metadata.target_resolutions ?? [], await fs.readdir(inputDir).catch(() => []));
+        if (video.metadata.package && missing.length) {
+          console.error(`Not packaging ${videoId} again: its ${missing.join('p, ')}p files are gone. Send video_uploaded to convert it first.`);
+          message.ack();
+          return;
+        }
+
+        await this.apiClient.updateStatus(videoId!, 'PACKAGING');
+        heartbeat = setInterval(() => this.apiClient.heartbeat(videoId!), 30_000);
+
         // A new folder each time: caches keep the old files, which need the old key
         const version = crypto.randomBytes(8).toString('hex');
 
@@ -107,6 +121,8 @@ export class PackagerWorkerService {
         if (videoId) {
           await this.apiClient.updateStatus(videoId, 'ERROR', 'The video could not be prepared for streaming.');
         }
+      } finally {
+        clearInterval(heartbeat);
       }
       
       message.ack();
