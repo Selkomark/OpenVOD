@@ -1,6 +1,7 @@
 import type { VideoRepository } from '../repositories/VideoRepository';
 import type { StorageAdapter } from '../adapters/StorageAdapter';
 import type { PubSubAdapter } from '../adapters/PubSubAdapter';
+import { fileExtension } from './fileExtension';
 
 export class VideoService {
   constructor(
@@ -14,7 +15,7 @@ export class VideoService {
    */
   async uploadFile(file: File) {
     const originalFilename = file.name || 'upload.mp4';
-    const extension = originalFilename.split('.').pop() || 'mp4';
+    const extension = fileExtension(originalFilename);
 
     // Create DB row first to get the canonical UUID
     const video = await this.videoRepo.createVideo({

@@ -1,15 +1,16 @@
 import React, { useCallback, useState } from 'react';
-import { UploadCloud, FileVideo, X, CheckCircle2, ArrowUpCircle } from 'lucide-react';
+import { UploadCloud, FileVideo, X } from 'lucide-react';
+import type { UploadState } from '../upload/useUpload';
 
 interface Props {
+  upload: UploadState | null;
   onFileSelect: (file: File) => void;
-  isUploading: boolean;
-  progress: number;
+  onCancel: () => void;
 }
 
-export function UploadDropzone({ onFileSelect, isUploading, progress }: Props) {
+export function UploadDropzone({ upload, onFileSelect, onCancel }: Props) {
   const [isDragActive, setIsDragActive] = useState(false);
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const progress = upload ? Math.floor((upload.sent / upload.size) * 100) : 0;
 
   const handleDrag = useCallback((e: React.DragEvent) => {
     e.preventDefault();
@@ -29,23 +30,20 @@ export function UploadDropzone({ onFileSelect, isUploading, progress }: Props) {
     if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
       const file = e.dataTransfer.files[0];
       if (file.type.startsWith('video/')) {
-        setSelectedFile(file);
         onFileSelect(file);
       }
     }
   }, [onFileSelect]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files.length > 0) {
-      const file = e.target.files[0];
-      setSelectedFile(file);
-      onFileSelect(file);
-    }
+    const file = e.target.files?.[0];
+    if (file) onFileSelect(file);
+    e.target.value = ''; // So that choosing the same file again counts
   };
 
   return (
     <div className="w-full">
-      {!selectedFile ? (
+      {!upload ? (
         <div 
           className={`relative border-2 border-dashed rounded-[32px] p-16 text-center transition-all duration-300 overflow-hidden ${
             isDragActive ? 'border-primary bg-primary/10 scale-[0.98]' : 'border-white/10 hover:border-white/20 hover:bg-white/5'
@@ -84,26 +82,20 @@ export function UploadDropzone({ onFileSelect, isUploading, progress }: Props) {
                 <FileVideo className="w-8 h-8 relative z-10" />
               </div>
               <div className="text-left">
-                <p className="text-xl text-white font-medium truncate max-w-[200px] sm:max-w-sm">{selectedFile.name}</p>
-                <p className="text-gray-400 mt-1">{(selectedFile.size / (1024 * 1024)).toFixed(2)} MB</p>
+                <p className="text-xl text-white font-medium truncate max-w-[200px] sm:max-w-sm">{upload.name}</p>
+                <p className="text-gray-400 mt-1">{(upload.size / (1024 * 1024)).toFixed(2)} MB</p>
               </div>
             </div>
-            {!isUploading && progress === 0 && (
-              <button onClick={() => setSelectedFile(null)} className="text-gray-400 hover:text-white p-3 rounded-full hover:bg-white/10 transition-colors bg-surface/50 border border-white/5 shadow-sm">
-                <X className="w-5 h-5" />
-              </button>
-            )}
-            {progress === 100 && (
-              <div className="text-green-500 bg-green-500/10 p-2 rounded-full border border-green-500/20">
-                <CheckCircle2 className="w-6 h-6" />
-              </div>
-            )}
+            <button onClick={onCancel} aria-label="Cancel upload" className="text-gray-400 hover:text-white p-3 rounded-full hover:bg-white/10 transition-colors bg-surface/50 border border-white/5 shadow-sm">
+              <X className="w-5 h-5" />
+            </button>
           </div>
 
-          {isUploading && (
             <div className="space-y-4 relative z-10">
               <div className="flex justify-between text-sm font-semibold tracking-wide">
-                <span className="text-white">Uploading to Vault...</span>
+                <span className="text-white">
+                  {{ sending: 'Uploading to Vault...', waiting: 'No connection. Trying again...', 'needs-file': 'Upload paused' }[upload.phase]}
+                </span>
                 <span className="text-primary">{progress}%</span>
               </div>
               <div className="w-full bg-surface/80 rounded-full h-3 overflow-hidden border border-white/5 shadow-inner">
@@ -114,8 +106,16 @@ export function UploadDropzone({ onFileSelect, isUploading, progress }: Props) {
                   <div className="absolute top-0 bottom-0 right-0 w-20 bg-gradient-to-l from-white/30 to-transparent"></div>
                 </div>
               </div>
+              {upload.phase === 'needs-file' && (
+                <div className="text-sm text-gray-300 text-left space-y-4">
+                  <p>Choose the same file again to continue where it stopped.</p>
+                  <label className="inline-block bg-white/10 hover:bg-white/20 text-white px-4 py-2 rounded-full font-medium cursor-pointer transition-all">
+                    Choose file
+                    <input type="file" className="hidden" accept="video/mp4,video/quicktime" onChange={handleChange} />
+                  </label>
+                </div>
+              )}
             </div>
-          )}
         </div>
       )}
     </div>

@@ -3,13 +3,11 @@ import { UploadDropzone } from './components/UploadDropzone';
 import { VideoStatusCard } from './components/VideoStatusCard';
 import { VideoPlayer, playlistName } from './components/VideoPlayer';
 import { VideoGallery } from './components/VideoGallery';
-import { uploadDirectly, pollVideoStatus, retryVideo, type VideoData } from './api';
-import { Plus, X, Upload } from 'lucide-react';
+import { pollVideoStatus, retryVideo, type VideoData } from './api';
+import { useUpload } from './upload/useUpload';
+import { Plus, X } from 'lucide-react';
 
 function App() {
-  const [isUploading, setIsUploading] = useState(false);
-  const [progress, setProgress] = useState(0);
-  const [error, setError] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   const [activeVideoId, setActiveVideoId] = useState<string | null>(() => {
@@ -59,24 +57,18 @@ function App() {
     setTries(n => n + 1);
   };
 
-  const handleUpload = async (file: File) => {
-    try {
-      setError('');
-      setIsUploading(true);
-      setProgress(0);
+  const { state: upload, error, start: handleUpload, cancel: cancelUpload } = useUpload((id) => {
+    // In the address, so that a refresh shows the steps of this video again
+    window.history.replaceState(null, '', `/?v=${id}`);
+    setVideo(null);
+    setActiveVideoId(id);
+  });
 
-      const newVideo = await uploadDirectly(file, (pct) => setProgress(pct));
-      setVideo(newVideo);
-      setActiveVideoId(newVideo.id);
-      // We don't close the modal here anymore so the status stays inside it.
-
-    } catch (err: any) {
-      setError(err.message || 'An unknown error occurred');
-      setProgress(0);
-    } finally {
-      setIsUploading(false);
-    }
-  };
+  // Also shows an upload that goes on after a refresh
+  const hasUpload = upload !== null;
+  useEffect(() => {
+    if (hasUpload) setIsModalOpen(true);
+  }, [hasUpload]);
 
   const isReady = video?.status === 'PUBLISHED';
 
@@ -111,8 +103,6 @@ function App() {
               onClick={() => {
                 setVideo(null);
                 setActiveVideoId(null);
-                setError(null);
-                setProgress(0);
                 setIsModalOpen(true);
               }}
               className="flex items-center gap-2 bg-white/10 hover:bg-white/20 text-white px-4 py-2 rounded-full font-medium transition-all"
@@ -175,24 +165,24 @@ function App() {
             <div className="flex items-center justify-between p-4 border-b border-white/10 bg-surface/50">
               <h2 className="text-lg font-semibold text-white">Upload video</h2>
               <button
-                onClick={() => !isUploading && setIsModalOpen(false)}
+                onClick={() => setIsModalOpen(false)}
                 className="p-2 text-gray-400 hover:text-white rounded-full hover:bg-white/10 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                disabled={isUploading}
+                disabled={hasUpload}
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             <div className="p-8 bg-background/50">
-              {activeVideoId && video ? (
+              {activeVideoId && !upload ? (video && (
                 <div className="-mt-8">
                   <VideoStatusCard video={video} onRetry={handleRetry} />
                 </div>
-              ) : (
+              )) : (
                 <UploadDropzone
+                  upload={upload}
                   onFileSelect={handleUpload}
-                  isUploading={isUploading}
-                  progress={progress}
+                  onCancel={cancelUpload}
                 />
               )}
               {error && (
