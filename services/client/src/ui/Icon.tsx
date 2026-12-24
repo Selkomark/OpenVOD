@@ -17,6 +17,8 @@ const PATHS = {
   disk: 'M5 13h14a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2zM6 13l2-8h8l2 8M17 16.500h.01',
   up: 'M12 19V5M6 11l6-6 6 6',
   down: 'M12 5v14M6 13l6 6 6-6',
+  list: 'M4 6h16M4 12h16M4 18h9',
+  flag: 'M6 21V4h12l-3 4 3 4H6',
   play: 'M7 4l13 8-13 8z',
 } as const;
 

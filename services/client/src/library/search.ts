@@ -15,3 +15,8 @@ export function searchVideos<T extends VideoData>(videos: T[], query: string, pl
 
 /** Last filmed first, and of one day the last uploaded */
 export const newestFirst = (a: VideoData, b: VideoData) => b.filmed_at.localeCompare(a.filmed_at) || b.created_at.localeCompare(a.created_at);
+
+/** Started and not finished, last watched first */
+export const toContinue = (videos: VideoData[]) => videos
+  .filter(v => v.status === 'PUBLISHED' && v.watch.position > 0)
+  .sort((a, b) => (b.watch.updated_at ?? '').localeCompare(a.watch.updated_at ?? ''));

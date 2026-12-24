@@ -1,5 +1,26 @@
 export type VideoStatus = 'UPLOADED' | 'ANALYZING' | 'TRANSCODING' | 'TRANSCODED' | 'PACKAGING' | 'PACKAGED' | 'THUMBNAILING' | 'READY_TO_PUBLISH' | 'PUBLISHED' | 'ERROR';
 
+export interface Watch {
+  position: number;
+  /** The kind of device it was last watched on */
+  device: string;
+  watched: boolean;
+  updated_at: string | null;
+}
+
+export interface Moment {
+  id: string;
+  at: number;
+  name: string;
+}
+
+export interface Playlist {
+  id: string;
+  name: string;
+  /** In order, without videos in the trash */
+  video_ids: string[];
+}
+
 export interface VideoData {
   id: string;
   title: string;
@@ -32,6 +53,8 @@ export interface VideoData {
     duration?: number;
     resolution_label?: string;
   };
+  /** Where the visitor stopped, on any device. Position 0: nothing to go on with. */
+  watch: Watch;
   created_at: string;
   updated_at: string;
   deleted_at: string | null;
@@ -57,8 +80,8 @@ export interface StorageUse {
 
 export class NotFoundError extends Error {}
 
-async function request<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
-  const init: RequestInit = { method };
+async function request<T>(path: string, method = 'GET', body?: unknown, keepalive = false): Promise<T> {
+  const init: RequestInit = { method, keepalive };
   if (body instanceof Blob) init.body = body;
   else if (body !== undefined) { init.body = JSON.stringify(body); init.headers = { 'Content-Type': 'application/json' }; }
 
@@ -79,6 +102,22 @@ export const restoreVideos = (ids: string[]) => request<{ ids: string[] }>('/tra
 export const purgeVideos = (ids: string[]) => request<{ ids: string[] }>('/trash/purge', 'POST', { ids });
 export const deleteOriginals = (ids: string[]) => request<{ deleted: string[]; refused: string[] }>('/originals/delete', 'POST', { ids });
 export const fetchStorageUse = () => request<StorageUse>('/storage-use');
+
+/** Also arrives when the page is being closed */
+export const savePosition = (id: string, position: number, device: string) => request<Watch>(`/videos/${id}/position`, 'PUT', { position, device }, true);
+export const setWatched = (id: string, watched: boolean) => request<Watch>(`/videos/${id}/watched`, 'PUT', { watched });
+
+export const fetchMoments = (id: string) => request<Moment[]>(`/videos/${id}/moments`);
+export const addMoment = (id: string, at: number, name: string) => request<Moment>(`/videos/${id}/moments`, 'POST', { at, name });
+export const removeMoment = (id: string) => request(`/moments/${id}`, 'DELETE');
+
+export const fetchPlaylists = () => request<Playlist[]>('/playlists');
+export const createPlaylist = (name: string, ids?: string[]) => request<{ id: string }>('/playlists', 'POST', { name, ids });
+export const renamePlaylist = (id: string, name: string) => request(`/playlists/${id}`, 'PATCH', { name });
+export const deletePlaylist = (id: string) => request(`/playlists/${id}`, 'DELETE');
+export const addToPlaylist = (id: string, ids: string[]) => request(`/playlists/${id}/videos`, 'POST', { ids });
+export const removeFromPlaylist = (id: string, ids: string[]) => request(`/playlists/${id}/videos/remove`, 'POST', { ids });
+export const orderPlaylist = (id: string, ids: string[]) => request(`/playlists/${id}/order`, 'PUT', { ids });
 
 export async function retryVideo(id: string) {
   const res = await fetch(`/api/videos/${id}/retry`, { method: 'POST' });

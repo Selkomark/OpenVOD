@@ -89,3 +89,19 @@ html.player-fills-page,
 html.player-fills-page body {
   overflow: hidden;
 }
+
+/* The player in the colours of vod */
+[data-media-player] {
+  --media-brand: theme('colors.accent');
+  --media-focus-ring-color: theme('colors.accent');
+  --video-font-family: Figtree, sans-serif;
+}
+
+/* Room for the back button of the page, which is on top of the player on phones */
+@media (max-width: 767px) and (orientation: portrait) {
+  [data-media-player] .vds-video-layout[data-sm] .vds-controls-group:first-child { padding-left: 52px; }
+}
+
+/* Rows that scroll sideways, without a bar in the way */
+.scroller { @apply flex snap-x gap-3 overflow-x-auto; scrollbar-width: none; }
+.scroller::-webkit-scrollbar { display: none; }

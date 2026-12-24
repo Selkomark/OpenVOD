@@ -9,6 +9,7 @@ import { describeStep, hasFailed, isBusy, isReady } from '../library/status';
 import { Cover } from '../ui/Cover';
 import { Icon } from '../ui/Icon';
 import { Bar, Loading, Page, PageTitle } from '../ui/Page';
+import { PlaylistPicker } from '../ui/PlaylistDialogs';
 import { VideoMenu } from '../ui/VideoMenu';
 import { NothingYet, Unreachable } from './HomePage';
 import { usePageTitle } from './usePageTitle';
@@ -29,6 +30,7 @@ export function VideosPage() {
   /** On phones the boxes only show after "Select" */
   const [selecting, setSelecting] = useState(false);
   const [menuFor, setMenuFor] = useState<string | null>(null);
+  const [picking, setPicking] = useState(false);
   const [use, setUse] = useState<StorageUse | null>(null);
   const videos = library.videos;
 
@@ -42,8 +44,8 @@ export function VideosPage() {
       filmed: (a, b) => newestFirst(b, a),
       size: (a, b) => totalOf(use, a) - totalOf(use, b),
     };
-    return searchVideos(videos ?? [], query).sort((a, b) => compare[sort.key](a, b) * (sort.up ? 1 : -1) || newestFirst(a, b));
-  }, [videos, query, sort, use]);
+    return searchVideos(videos ?? [], query, library.playlistsOf).sort((a, b) => compare[sort.key](a, b) * (sort.up ? 1 : -1) || newestFirst(a, b));
+  }, [videos, query, sort, use, library.playlistsOf]);
 
   if (!videos) return <Page><PageTitle>Videos</PageTitle>{library.error ? <Unreachable /> : <Loading />}</Page>;
 
@@ -81,6 +83,7 @@ export function VideosPage() {
             {picked.length ? (
               <>
                 <span className="w-full pr-2 font-bold md:w-auto" role="status">{picked.length} selected</span>
+                <button type="button" className="btn btn-line" onClick={() => setPicking(true)}><Icon name="plus" />Add to playlist</button>
                 <button type="button" className="btn btn-line" disabled={!picked.some(isReady)} onClick={() => void download(picked.filter(isReady).map(v => downloadUrl(v.id)))}><Icon name="download" />Download</button>
                 <button type="button" className="btn btn-line" disabled={!picked.some(v => isReady(v) && v.has_original)} onClick={() => library.deleteOriginals(picked)}><Icon name="disk" />Delete originals</button>
                 <button type="button" className="btn btn-line" onClick={() => { void library.trash(picked.map(v => v.id)); stop(); }}><Icon name="trash" />Move to trash</button>
@@ -89,7 +92,7 @@ export function VideosPage() {
             ) : <span className="text-muted">{rows.length ? 'Select videos to change several at once.' : 'No videos match.'}</span>}
           </div>
 
-          <VideoTable rows={rows} use={use} sort={sort} onSort={setSort} chosen={chosen} allChosen={rows.length > 0 && picked.length === rows.length} someChosen={picked.length > 0} toggle={toggle} toggleAll={toggleAll} onMenu={setMenuFor} />
+          <VideoTable rows={rows} use={use} playlistsOf={library.playlistsOf} sort={sort} onSort={setSort} chosen={chosen} allChosen={rows.length > 0 && picked.length === rows.length} someChosen={picked.length > 0} toggle={toggle} toggleAll={toggleAll} onMenu={setMenuFor} />
 
           <ul className="flex flex-col gap-[14px] lg:hidden">
             {!rows.length && !selecting && <li className="text-muted">No videos match.</li>}
@@ -97,7 +100,7 @@ export function VideosPage() {
               <li key={video.id} className="flex items-center gap-3">
                 {selecting && <label className="tick -mr-2"><input type="checkbox" aria-label={`Select ${video.title}`} checked={chosen.includes(video.id)} onChange={() => toggle(video.id)} /></label>}
                 <Link to={`/video/${video.id}`} className="flex min-w-0 flex-1 items-center gap-3 rounded-[10px]" onClick={(e) => { if (selecting) { e.preventDefault(); toggle(video.id); } }}>
-                  <Cover video={video} className="h-[59px] w-[104px] shrink-0 rounded-[10px]" />
+                  <Cover video={video} progress className="h-[59px] w-[104px] shrink-0 rounded-[10px]" />
                   <span className="min-w-0">
                     <span className="line-clamp-2 text-[15px] font-semibold leading-tight [overflow-wrap:anywhere]">{video.title}</span>
                     <Details video={video} withDay />
@@ -109,6 +112,7 @@ export function VideosPage() {
           </ul>
         </section>
       )}
+      {picking && picked.length > 0 && <PlaylistPicker videos={picked} onClose={() => setPicking(false)} />}
       {menuVideo && <VideoMenu video={menuVideo} onClose={() => setMenuFor(null)} />}
     </Page>
   );
@@ -116,7 +120,7 @@ export function VideosPage() {
 
 function Details({ video, withDay }: { video: VideoData; withDay?: boolean }) {
   const text = isReady(video)
-    ? [video.metadata.duration && formatDuration(video.metadata.duration), withDay && formatDay(video.filmed_at)].filter(Boolean).join(', ')
+    ? [video.metadata.duration && formatDuration(video.metadata.duration), withDay && formatDay(video.filmed_at), video.watch.watched && 'watched'].filter(Boolean).join(', ')
     : hasFailed(video) ? 'Stopped' : `Being processed, ${describeStep(video).percent}%`;
   return <span className={`block text-sm font-normal ${hasFailed(video) ? 'text-warning' : 'text-muted'}`}>{text}</span>;
 }
@@ -166,6 +170,7 @@ function StorageBar({ use: { disk, total } }: { use: StorageUse }) {
 interface TableProps {
   rows: VideoData[];
   use: StorageUse | null;
+  playlistsOf: (id: string) => string[];
   sort: { key: SortKey; up: boolean };
   onSort: (sort: { key: SortKey; up: boolean }) => void;
   chosen: string[];
@@ -178,7 +183,7 @@ interface TableProps {
 
 const CELL = 'border-b border-line px-[10px] py-2 align-middle text-[15px] group-last:border-b-0';
 
-function VideoTable({ rows, use, sort, onSort, chosen, allChosen, someChosen, toggle, toggleAll, onMenu }: TableProps) {
+function VideoTable({ rows, use, playlistsOf, sort, onSort, chosen, allChosen, someChosen, toggle, toggleAll, onMenu }: TableProps) {
   const all = useRef<HTMLInputElement>(null);
   useEffect(() => { if (all.current) all.current.indeterminate = someChosen && !allChosen; }, [someChosen, allChosen]);
 
@@ -196,6 +201,7 @@ function VideoTable({ rows, use, sort, onSort, chosen, allChosen, someChosen, to
         <tr>
           <th scope="col" className="w-12 border-b border-line px-[10px] text-left"><label className="tick"><input ref={all} type="checkbox" aria-label="Select all" checked={allChosen} onChange={toggleAll} /></label></th>
           {heading('title', 'Title', '')}
+          <th scope="col" className="w-[17%] border-b border-line px-[10px] text-left text-sm font-semibold text-muted">Playlist</th>
           {heading('filmed', 'Filmed', 'w-[17%]')}
           {heading('size', 'Size', 'w-[13%]')}
           <th scope="col" className="w-[112px] border-b border-line"><span className="sr-only">Actions</span></th>
@@ -209,10 +215,11 @@ function VideoTable({ rows, use, sort, onSort, chosen, allChosen, someChosen, to
               <td className={cell}><label className="tick"><input type="checkbox" aria-label={`Select ${video.title}`} checked={chosen.includes(video.id)} onChange={() => toggle(video.id)} /></label></td>
               <th scope="row" className={`${cell} text-left font-semibold`}>
                 <Link to={`/video/${video.id}`} className="flex items-center gap-[14px] rounded-[9px] hover:text-accent">
-                  <Cover video={video} className="h-[54px] w-[96px] shrink-0 rounded-[9px]" />
+                  <Cover video={video} progress className="h-[54px] w-[96px] shrink-0 rounded-[9px]" />
                   <span className="min-w-0"><span className="line-clamp-2 [overflow-wrap:anywhere]">{video.title}</span><Details video={video} /></span>
                 </Link>
               </th>
+              <td className={`${cell} text-muted`}><span className="line-clamp-2 [overflow-wrap:anywhere]">{playlistsOf(video.id).join(', ')}</span></td>
               <td className={cell}>{formatDay(video.filmed_at)}</td>
               <td className={cell}>{formatSize(totalOf(use, video))}</td>
               <td className={cell}>

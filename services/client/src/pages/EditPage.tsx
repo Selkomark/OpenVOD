@@ -7,6 +7,7 @@ import { isReady } from '../library/status';
 import { Icon } from '../ui/Icon';
 import { useMessages } from '../ui/Messages';
 import { Empty, Loading, Page, PageTitle } from '../ui/Page';
+import { PlaylistPicker } from '../ui/PlaylistDialogs';
 import { toJpeg } from '../ui/toJpeg';
 import { NotFound } from './NotFound';
 import { usePageTitle } from './usePageTitle';
@@ -42,6 +43,7 @@ function EditForm({ video, hasOriginal }: { video: VideoData; hasOriginal: boole
   const [filmedAt, setFilmedAt] = useState(video.filmed_at);
   const [cover, setCover] = useState<string | Blob>(video.cover ?? '01');
   const [allFrames, setAllFrames] = useState(false);
+  const [picking, setPicking] = useState(false);
   const [saving, setSaving] = useState(false);
   const saved = useRef(false);
 
@@ -86,6 +88,7 @@ function EditForm({ video, hasOriginal }: { video: VideoData; hasOriginal: boole
   const preview = picture ?? (typeof cover === 'string' && cover.startsWith('own:') ? video.cover_large_url : video.frames_path && `${video.frames_path}/${cover}.jpeg`);
 
   return (
+    <>
     <form className="contents" onSubmit={(e) => { e.preventDefault(); void save(); }}>
       <Page>
         <header className="flex items-center justify-between gap-3">
@@ -103,6 +106,9 @@ function EditForm({ video, hasOriginal }: { video: VideoData; hasOriginal: boole
             <label className="label">Description<textarea className="field resize-y leading-normal" rows={4} maxLength={5000} value={description} onChange={e => setDescription(e.target.value)} /></label>
             <div className="flex flex-wrap gap-4">
               <label className="label min-w-0 flex-[1_1_170px]">Filmed on<input type="date" className="field appearance-none" value={filmedAt} required onChange={e => setFilmedAt(e.target.value)} /></label>
+              <div className="label min-w-0 flex-[1_1_170px]">Playlists
+                <button type="button" className="field flex items-center justify-between gap-2 text-left" onClick={() => setPicking(true)}><span className="truncate">{library.playlistsOf(video.id).join(', ') || 'None'}</span><Icon name="next" className="text-muted" /></button>
+              </div>
             </div>
             <section className="flex flex-col gap-1 pt-[6px]">
               <h2 className="text-[21px]">Original file</h2>
@@ -149,5 +155,7 @@ function EditForm({ video, hasOriginal }: { video: VideoData; hasOriginal: boole
         </div>
       </Page>
     </form>
+    {picking && <PlaylistPicker videos={[video]} onClose={() => setPicking(false)} />}
+    </>
   );
 }

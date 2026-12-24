@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { VideoData } from '../api';
-import { newestFirst, searchVideos } from './search';
+import { newestFirst, searchVideos, toContinue } from './search';
 import { describeStep, hasFailed, isBusy } from './status';
 
 const video = (over: Partial<VideoData>) => ({ id: 'a', title: '', description: '', filename: '', filmed_at: '2026-06-06', created_at: '2026-06-07T00:00:00Z', status: 'PUBLISHED', metadata: {}, ...over }) as VideoData;
@@ -31,4 +31,9 @@ test('tells the step, how far it is and the reason of a failure', () => {
   expect(describeStep(failed).text).toBe('No space.');
   expect([isBusy(failed), hasFailed(failed)]).toEqual([false, true]);
   expect(hasFailed(video({ status: 'UPLOADED', progress: { step: 'UPLOADED', stalled: true } }))).toBe(true);
+});
+
+test('goes on with what was watched last, and not with what is finished or not ready', () => {
+  const at = (id: string, position: number, updated_at: string, status = 'PUBLISHED') => video({ id, status: status as any, watch: { position, updated_at, device: 'Mac', watched: false } });
+  expect(toContinue([at('old', 50, '2026-01-01'), at('done', 0, '2026-01-04'), at('new', 9, '2026-01-02'), at('gone', 9, '2026-01-03', 'ERROR')]).map(v => v.id)).toEqual(['new', 'old']);
 });

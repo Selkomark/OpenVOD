@@ -1,4 +1,3 @@
-import React from 'react'
 import ReactDOM from 'react-dom/client'
 import { createBrowserRouter, redirect } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
@@ -6,6 +5,7 @@ import { App } from './App.tsx'
 import { EditPage } from './pages/EditPage.tsx'
 import { HomePage } from './pages/HomePage.tsx'
 import { NotFound } from './pages/NotFound.tsx'
+import { PlaylistPage } from './pages/PlaylistPage.tsx'
 import { TrashPage } from './pages/TrashPage.tsx'
 import { UploadPage } from './pages/UploadPage.tsx'
 import { VideosPage } from './pages/VideosPage.tsx'
@@ -32,13 +32,12 @@ const router = createBrowserRouter([
       { path: 'upload', element: <UploadPage /> },
       { path: 'video/:id', element: <WatchPage /> },
       { path: 'video/:id/edit', element: <EditPage /> },
+      { path: 'playlist/:id', element: <PlaylistPage /> },
       { path: '*', element: <NotFound /> },
     ],
   },
 ]);
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
-    <RouterProvider router={router} />
-  </React.StrictMode>,
-)
+// Without StrictMode: during development that mounts everything twice, and the first DASH player then keeps
+// listening to the video of the second and makes it lose jumps
+ReactDOM.createRoot(document.getElementById('root')!).render(<RouterProvider router={router} />)

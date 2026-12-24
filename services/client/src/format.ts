@@ -30,4 +30,11 @@ export function formatTimeLeft(seconds: number) {
   return minutes < 90 ? `about ${minutes} min left` : `about ${Math.round(minutes / 60)} hours left`;
 }
 
+/** What is left of a video: "5 min left" */
+export function formatRemaining(seconds: number) {
+  if (seconds < 60) return `${Math.max(1, Math.round(seconds))} sec left`;
+  const minutes = Math.round(seconds / 60);
+  return minutes < 60 ? `${minutes} min left` : `${Math.floor(minutes / 60)} h ${minutes % 60} min left`;
+}
+
 export const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;

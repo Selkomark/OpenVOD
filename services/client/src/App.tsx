@@ -4,11 +4,14 @@ import { useLibrary } from './library/useLibrary';
 import { isBusy } from './library/status';
 import { useUpload } from './upload/useUpload';
 import { Icon, Logo, type IconName } from './ui/Icon';
+import { PlaylistNameDialog } from './ui/PlaylistDialogs';
 
 /** What stays while the visitor moves between pages: the running upload, and the list, so that going back shows it at once */
 interface Shared {
   library: ReturnType<typeof useLibrary>;
   upload: ReturnType<typeof useUpload>;
+  /** Asks for a name and opens the new playlist */
+  newPlaylist: () => void;
 }
 
 export const useShared = () => useOutletContext<Shared>();
@@ -33,7 +36,12 @@ export function App() {
     if (isOnUploadPage.current) navigate(`/video/${id}`, { replace: true });
     else setUploadedId(id);
   });
-  const shared: Shared = { library, upload };
+  const [naming, setNaming] = useState(false);
+  const newPlaylist = async (name: string) => {
+    const id = await library.createPlaylist(name);
+    if (id) navigate(`/playlist/${id}`);
+  };
+  const shared: Shared = { library, upload, newPlaylist: () => setNaming(true) };
 
   return (
     <div className="flex min-h-dvh">
@@ -46,6 +54,17 @@ export function App() {
           {[...PAGES, { to: '/trash', name: 'Trash', icon: 'trash' as const }].map(page => (
             <NavLink key={page.to} to={page.to} end={page.to === '/'} className={({ isActive }) => `flex min-h-[44px] items-center gap-3 rounded-xl px-3 text-[15px] font-semibold hover:text-accent ${isActive ? 'bg-line' : ''}`}>
               <Icon name={page.icon} size={20} />{page.name}
+            </NavLink>
+          ))}
+        </div>
+        <div className="flex flex-col">
+          <div className="flex items-center justify-between pl-3 text-sm font-semibold text-muted">
+            <h2 className="font-sans">Playlists</h2>
+            <button type="button" aria-label="New playlist" className="icon-btn" onClick={shared.newPlaylist}><Icon name="plus" size={22} /></button>
+          </div>
+          {library.playlists.map(playlist => (
+            <NavLink key={playlist.id} to={`/playlist/${playlist.id}`} className={({ isActive }) => `flex min-h-[44px] items-center justify-between gap-2 rounded-xl px-3 text-[15px] hover:text-accent ${isActive ? 'bg-line' : ''}`}>
+              <span className="truncate">{playlist.name}</span><span className="text-[13px] text-muted">{playlist.video_ids.length}</span>
             </NavLink>
           ))}
         </div>
@@ -63,12 +82,13 @@ export function App() {
           </NavLink>
         ))}
       </nav>
+      {naming && <PlaylistNameDialog title="New playlist" action="Create" onSave={newPlaylist} onClose={() => setNaming(false)} />}
     </div>
   );
 }
 
 /** Search, what is going on, and the upload button. Phones have these on their pages. */
-function TopBar({ upload: { state, error }, library, uploadedId, onSeen }: Shared & { uploadedId: string | null; onSeen: () => void }) {
+function TopBar({ upload: { state, error }, library, uploadedId, onSeen }: Pick<Shared, 'upload' | 'library'> & { uploadedId: string | null; onSeen: () => void }) {
   const busy = library.videos?.filter(isBusy).length ?? 0;
   const news = state
     ? { to: '/upload', part: state.sent / state.size, text: { sending: `Uploading ${Math.floor((state.sent / state.size) * 100)}%`, waiting: 'Upload waits for the network', 'needs-file': 'Upload paused' }[state.phase] }
@@ -97,7 +117,7 @@ function Ring({ part }: { part?: number }) {
 }
 
 /** Filters the page while typing on pages with a list, and else searches the library on Enter */
-export function SearchField({ className = '', placeholder = 'Search titles, descriptions or dates', autoFocus }: { className?: string; placeholder?: string; autoFocus?: boolean }) {
+export function SearchField({ className = '', placeholder = 'Search titles, playlists or dates', autoFocus }: { className?: string; placeholder?: string; autoFocus?: boolean }) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
