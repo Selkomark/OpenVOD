@@ -4,6 +4,10 @@ export interface Database {
   videos: VideosTable;
   pipeline_history: PipelineHistoryTable;
   purged_videos: PurgedVideosTable;
+  watch_progress: WatchProgressTable;
+  playlists: PlaylistsTable;
+  playlist_videos: PlaylistVideosTable;
+  moments: MomentsTable;
 }
 
 export type VideoStatus = 'UPLOADED' | 'ANALYZING' | 'TRANSCODING' | 'TRANSCODED' | 'PACKAGING' | 'PACKAGED' | 'THUMBNAILING' | 'READY_TO_PUBLISH' | 'PUBLISHED' | 'ERROR'
@@ -41,4 +45,34 @@ export interface PipelineHistoryTable {
   status: VideoStatus;
   timestamp: Generated<Date>;
   details: string | null;
+}
+
+export interface WatchProgressTable {
+  video_id: string;
+  /** Seconds from the start, 0 when there is nothing to go on with */
+  position: number;
+  /** The kind of device, such as "iPhone" */
+  device: string;
+  watched_at: Date | null;
+  updated_at: Date;
+}
+
+export interface PlaylistsTable {
+  id: Generated<string>;
+  name: string;
+  created_at: Generated<Date>;
+}
+
+export interface PlaylistVideosTable {
+  playlist_id: string;
+  video_id: string;
+  position: number;
+}
+
+export interface MomentsTable {
+  id: Generated<string>;
+  video_id: string;
+  /** Seconds from the start */
+  at: number;
+  name: string;
 }

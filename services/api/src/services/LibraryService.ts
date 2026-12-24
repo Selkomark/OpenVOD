@@ -1,11 +1,12 @@
 import { randomBytes } from 'crypto';
 import type { StorageAdapter } from '../adapters/StorageAdapter';
 import type { Video, VideoRepository } from '../repositories/VideoRepository';
+import type { WatchingRepository } from '../repositories/WatchingRepository';
 import { splitConverted } from './convertedFiles';
 import { RequestError } from './errors';
 import { describeProgress } from './progress';
 import { TranscodeProgress } from './transcodeProgress';
-import { FRAMES, videoView } from './videoView';
+import { FRAMES, videoView, watchView } from './videoView';
 
 const DAY = 24 * 60 * 60 * 1000;
 export const TRASH_DAYS = 30;
@@ -29,12 +30,19 @@ export class LibraryService {
     private readonly videos: VideoRepository,
     private readonly storage: StorageAdapter,
     private readonly transcoding = new TranscodeProgress(),
+    private readonly watching?: WatchingRepository,
   ) {}
 
   async list() {
     const videos = await this.videos.getAllVideos();
     const histories = await this.videos.getHistories(videos.filter(v => v.status !== 'PUBLISHED').map(v => v.id));
-    return videos.map(video => this.view(video, histories.filter(h => h.video_id === video.id)));
+    const watched = new Map((await this.watching?.getAll() ?? []).map(w => [w.video_id, w]));
+    return videos.map(video => ({ ...this.view(video, histories.filter(h => h.video_id === video.id)), watch: watchView(watched.get(video.id)) }));
+  }
+
+  /** One video, also when it is in the trash */
+  async show(video: Video) {
+    return { ...this.view(video, await this.videos.getHistory(video.id)), watch: watchView(await this.watching?.get(video.id)) };
   }
 
   /** With its progress if it is not ready yet */

@@ -1,4 +1,5 @@
 import type { Video } from '../repositories/VideoRepository';
+import type { WatchProgress } from '../repositories/WatchingRepository';
 import type { Progress } from './progress';
 import type { TranscodeProgress } from './transcodeProgress';
 
@@ -45,4 +46,10 @@ export function videoView(video: Video, progress?: Progress & Partial<ReturnType
     frames_path: video.status === 'PUBLISHED' ? `/storage/thumbnails/${video.id}/${pictureSize(video, 360)}p` : null,
     progress,
   };
+}
+
+export function watchView(watch?: WatchProgress) {
+  return watch
+    ? { position: watch.position, device: watch.device, watched: !!watch.watched_at, updated_at: watch.updated_at }
+    : { position: 0, device: '', watched: false, updated_at: null };
 }

@@ -101,7 +101,7 @@ export function createVideoRouter(videoController: VideoController, videoRepo: V
       console.error("[Recovery] Validation block failed natively:", e);
     }
 
-    return c.json(library.view(video, await videoRepo.getHistory(id)));
+    return c.json(await library.show(video));
   });
 
   // 3b. Try again after a failed or stalled step

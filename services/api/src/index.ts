@@ -16,6 +16,12 @@ import { LibraryService } from './services/LibraryService';
 import { TranscodeProgress } from './services/transcodeProgress';
 import { LibraryController } from './controllers/LibraryController';
 import { createLibraryRouter } from './routers/LibraryRouter';
+import { WatchingRepository } from './repositories/WatchingRepository';
+import { PlaylistRepository } from './repositories/PlaylistRepository';
+import { WatchingService } from './services/WatchingService';
+import { PlaylistService } from './services/PlaylistService';
+import { WatchingController } from './controllers/WatchingController';
+import { createWatchingRouter } from './routers/WatchingRouter';
 import { onlyFromOwnPages } from './routers/answers';
 
 const app = new Hono();
@@ -38,7 +44,9 @@ await pubSubAdapter.initializeClusterTopics();
 const videoService = new VideoService(videoRepo, storageAdapter, pubSubAdapter);
 const videoController = new VideoController(videoService);
 const transcoding = new TranscodeProgress();
-const library = new LibraryService(videoRepo, storageAdapter, transcoding);
+const watchingRepo = new WatchingRepository(db);
+const library = new LibraryService(videoRepo, storageAdapter, transcoding, watchingRepo);
+const watching = new WatchingController(new WatchingService(videoRepo, watchingRepo), new PlaylistService(new PlaylistRepository(db)));
 const videoRouter = createVideoRouter(videoController, videoRepo, pubSubAdapter, library, transcoding);
 
 const uploadService = new UploadService(videoRepo, pubSubAdapter, storageRoot);
@@ -56,6 +64,7 @@ app.route('/storage', createStorageRouter(storageRoot));
 app.route('/api/uploads', createUploadRouter(uploadService));
 app.route('/api/videos', videoRouter);
 app.route('/api', createLibraryRouter(new LibraryController(library)));
+app.route('/api', createWatchingRouter(watching));
 
 app.get('/health', (c) => c.json({ status: 'ok' }));
 
