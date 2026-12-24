@@ -57,6 +57,8 @@ export function VideoPlayer({ player, src, videoId, title, position, onEnded }: 
   /** Where the first video starts. The player goes to this once, and to 0 without it. */
   const first = useRef<number>();
   const rotated = useRotateToFullscreen(player);
+  /** The address of a video that the browser has given up on. The player itself would show that it is loading, for ever. */
+  const [failed, setFailed] = useState<string | null>(null);
   const ready = needsNativeHLS ? src : unlocked;
 
   useEffect(() => {
@@ -79,6 +81,16 @@ export function VideoPlayer({ player, src, videoId, title, position, onEnded }: 
     document.addEventListener('canplay', ignoreEarlyCanPlay, true);
     return () => document.removeEventListener('canplay', ignoreEarlyCanPlay, true);
   }, []);
+
+  useEffect(() => {
+    const onError = (event: Event) => {
+      const video = videoIn(player);
+      // Without an address the player has only been emptied, for the next video
+      if (event.target === video && video?.error && video.getAttribute('src')) setFailed(src);
+    };
+    document.addEventListener('error', onError, true);
+    return () => document.removeEventListener('error', onError, true);
+  }, [player, src]);
 
   const unlock = (instance: any) => {
     if (Object.keys(keys.current).length) instance?.setProtectionData({ 'org.w3.clearkey': { clearkeys: { ...keys.current } } });
@@ -110,7 +122,12 @@ export function VideoPlayer({ player, src, videoId, title, position, onEnded }: 
   }
 
   return (
-    <div className={`bg-black flex items-center justify-center ${rotated ? 'player-filling' : 'w-full h-full'}`}>
+    <div className={`relative bg-black flex items-center justify-center ${rotated ? 'player-filling' : 'w-full h-full'}`}>
+      {failed === src && (
+        <p role="alert" className="absolute inset-0 z-10 flex items-center justify-center bg-black p-6 text-center">
+          This video could not be played. Load the page again, or download the video and play it from there.
+        </p>
+      )}
       <MediaPlayer
         ref={player}
         className="w-full h-full border-none rounded-none ring-0 outline-none"

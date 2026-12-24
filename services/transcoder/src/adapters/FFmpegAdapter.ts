@@ -64,6 +64,8 @@ export class FFmpegAdapter {
         '-force_key_frames', 'expr:gte(t,n_forced*6)',
         '-sc_threshold', '0',
         '-c:a', 'aac',
+        // Browsers refuse the 5.1 sound of many films once it is AAC, and with it the whole video
+        '-ac', '2',
         // Its index first, so that a saved copy opens at once
         '-movflags', '+faststart',
         outputPath
