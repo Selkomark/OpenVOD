@@ -102,7 +102,7 @@ describe.skipIf(!testDatabaseUrl)('settings and the second disk', () => {
     await service.copySoon();
     expect((await state()).state).toBe('missing');
     expect(await fs.readdir(disk)).toEqual([]);
-    // Another disk of vod is another disk
+    // Another disk of OpenVOD is another disk
     await fs.writeFile(path.join(disk, '.vod-second-disk'), 'other');
     expect((await state()).state).toBe('missing');
   });

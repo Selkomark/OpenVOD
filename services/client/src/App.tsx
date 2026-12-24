@@ -39,9 +39,9 @@ export function App() {
   return (
     <div className="flex min-h-dvh">
       <ScrollRestoration />
-      <nav aria-label="Main" className="sticky top-0 hidden h-dvh w-[208px] shrink-0 flex-col gap-5 overflow-y-auto bg-side px-4 py-[22px] md:flex xl:w-[228px]">
+      <nav aria-label="Main" className="sticky top-0 hidden h-dvh w-[208px] shrink-0 flex-col gap-5 overflow-y-auto bg-side px-4 pt-[max(22px,env(safe-area-inset-top))] pb-[max(22px,env(safe-area-inset-bottom))] md:flex xl:w-[228px]">
         <div className="px-3">
-          <Link to="/" className="flex min-h-[44px] w-fit items-center gap-[10px] font-display text-[26px] font-bold tracking-[-0.02em] hover:text-accent"><Logo />vod</Link>
+          <Link to="/" className="flex min-h-[44px] w-fit items-center gap-[10px] font-display text-[26px] font-bold tracking-[-0.02em] hover:text-accent"><Logo />OpenVOD</Link>
         </div>
         <div className="flex flex-col gap-1">
           {[...PAGES, { to: '/trash', name: 'Trash', icon: 'trash' as const }, { to: '/settings', name: 'Settings', icon: 'settings' as const }].map(page => (
@@ -63,7 +63,7 @@ export function App() {
         </div>
       </nav>
 
-      <div className="flex min-w-0 flex-1 flex-col pb-[calc(84px+env(safe-area-inset-bottom))] md:pb-10">
+      <div className="flex min-w-0 flex-1 flex-col pb-[calc(84px+env(safe-area-inset-bottom))] md:pb-[max(40px,env(safe-area-inset-bottom))]">
         {!editing && <TopBar uploads={uploads} library={library} />}
         <Outlet context={shared} />
       </div>
@@ -86,7 +86,7 @@ function TopBar({ uploads, library }: Pick<Shared, 'uploads' | 'library'>) {
   const news = summarize(uploads);
 
   return (
-    <header className="hidden flex-wrap items-center gap-3 px-[clamp(16px,2.5vw,32px)] pt-5 md:flex">
+    <header className="hidden flex-wrap items-center gap-3 px-[clamp(16px,2.5vw,32px)] pt-[max(20px,env(safe-area-inset-top))] md:flex">
       <SearchField className="h-[46px] flex-[1_1_220px]" />
       {news && <Link to="/upload" className="flex min-h-[44px] items-center gap-[10px] px-2 text-sm font-semibold hover:text-accent">{news.part !== undefined && <Ring part={news.part} />}{news.text}</Link>}
       {busy > 0 && <Link to="/videos" className="flex min-h-[44px] items-center gap-[10px] px-2 text-sm font-semibold hover:text-accent"><Ring />{busy} processing</Link>}

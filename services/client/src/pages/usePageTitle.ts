@@ -2,6 +2,6 @@ import { useEffect } from 'react';
 
 export function usePageTitle(title?: string) {
   useEffect(() => {
-    document.title = title ? `${title} - vod` : 'vod';
+    document.title = title ? `${title} - OpenVOD` : 'OpenVOD';
   }, [title]);
 }

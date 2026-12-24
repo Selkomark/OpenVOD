@@ -69,7 +69,7 @@ export function HomePage() {
         {searching
           ? <><SearchField className="h-12 flex-1" autoFocus placeholder="Search" />{!query && <button type="button" className="btn btn-plain px-1" onClick={() => setSearching(false)}>Cancel</button>}</>
           : <>
-            <h1><Link to="/" className="flex min-h-[44px] items-center gap-[10px] text-[30px] font-bold leading-[1.1] tracking-[-0.02em]"><Logo size={34} />vod</Link></h1>
+            <h1><Link to="/" className="flex min-h-[44px] items-center gap-[10px] text-[30px] font-bold leading-[1.1] tracking-[-0.02em]"><Logo size={34} />OpenVOD</Link></h1>
             <button type="button" aria-label="Search" className="icon-btn bg-raised" onClick={() => setSearching(true)}><Icon name="search" size={22} /></button>
           </>}
       </header>

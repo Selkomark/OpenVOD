@@ -23,7 +23,7 @@ export function UploadPage() {
   if (elsewhere) return (
     <Page className="max-w-[760px]">
       <PageTitle>Uploads</PageTitle>
-      <Empty icon="upload" title="vod is open in another tab" text="Uploads go through that tab. Add videos there, or close it to go on here." />
+      <Empty icon="upload" title="OpenVOD is open in another tab" text="Uploads go through that tab. Add videos there, or close it to go on here." />
     </Page>
   );
 
@@ -101,7 +101,7 @@ function Row({ upload, queue }: { upload: Upload; queue: Queue }) {
           {phase === 'sending' && upload.speed !== undefined && <span>{formatSpeed(upload.speed)}, {formatTimeLeft((upload.size - upload.sent) / upload.speed)}</span>}
         </span>
       </span>
-      {unfinished && upload.startedOver && <p className="pb-1 pr-2 text-sm text-muted">Started over, as vod removes unfinished uploads after a day.</p>}
+      {unfinished && upload.startedOver && <p className="pb-1 pr-2 text-sm text-muted">Started over, as OpenVOD removes unfinished uploads after a day.</p>}
       {unfinished && upload.unsafe && <p className="pb-1 pr-2 text-sm text-warning">The browser has no copy of this file. After a refresh you would have to choose it again.</p>}
       {phase === 'needs-file' && upload.other && (
         <div className="flex flex-col gap-3 pb-1 pr-2 text-sm" role="alert">

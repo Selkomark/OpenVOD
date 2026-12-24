@@ -1,12 +1,12 @@
 #!/bin/bash
-# Keeps this Mac awake while it is on power and "Keep the server awake on power" is on in the settings of vod.
+# Keeps this Mac awake while it is on power and "Keep the server awake on power" is on in the settings of OpenVOD.
 #
 #   keep-awake.sh install     starts it now and at every login
 #   keep-awake.sh uninstall   stops it and removes everything that install made
 #   keep-awake.sh status      tells what it does
 #   keep-awake.sh run         runs it in this window, without installing
 #
-# vod is expected at http://localhost:3000. For another address: VOD_API=http://localhost:4000 keep-awake.sh install
+# OpenVOD is expected at http://localhost:3000. For another address: VOD_API=http://localhost:4000 keep-awake.sh install
 #
 # Closing the lid of a MacBook still puts it to sleep, unless a display, a keyboard and a mouse are connected as well.
 set -u
@@ -33,7 +33,7 @@ run() {
     case $answer in
       '{"enabled":true}') wanted=true; misses=0 ;;
       '{"enabled":false}') wanted=false; misses=0 ;;
-      # vod may be restarting. If it stays away, there is nothing to stay awake for.
+      # OpenVOD may be restarting. If it stays away, there is nothing to stay awake for.
       *) misses=$((misses + 1)); [ "$misses" -ge 15 ] && wanted=false ;;
     esac
 
@@ -72,7 +72,7 @@ PLIST
   # The old one needs a moment to end
   for _ in 1 2 3 4 5; do launchctl bootstrap "gui/$(id -u)" "$AGENT" 2>/dev/null && break; sleep 1; done
   launchctl print "$SERVICE" >/dev/null 2>&1 || { echo 'macOS did not start the helper.' >&2; exit 1; }
-  echo 'Installed. It follows the switch in the settings of vod.'
+  echo 'Installed. It follows the switch in the settings of OpenVOD.'
 }
 
 uninstall() {
@@ -85,7 +85,7 @@ uninstall() {
 status() {
   if launchctl print "$SERVICE" >/dev/null 2>&1; then echo 'The helper is running.'; else echo 'The helper is not running.'; fi
   if on_power; then echo 'The Mac is on power.'; else echo 'The Mac is on battery.'; fi
-  echo "vod says: $(curl -s --max-time 5 "$API/api/awake" || echo "no answer from $API")"
+  echo "OpenVOD says: $(curl -s --max-time 5 "$API/api/awake" || echo "no answer from $API")"
 }
 
 case ${1:-} in

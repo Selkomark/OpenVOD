@@ -10,7 +10,7 @@ export interface HelperReport {
   awake: boolean;
 }
 
-/** vod runs in containers, which can not keep the server awake. A helper on the server follows this setting. */
+/** OpenVOD runs in containers, which can not keep the server awake. A helper on the server follows this setting. */
 export class AwakeService {
   private report?: HelperReport & { at: number };
 

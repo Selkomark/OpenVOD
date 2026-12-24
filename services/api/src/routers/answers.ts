@@ -18,7 +18,7 @@ export function prepare(router: Hono) {
 export const body = (c: Context): Promise<unknown> => c.req.json().catch(() => null);
 
 /**
- * vod has no sign-in of its own, so another website open in the same browser must not be able to change or
+ * OpenVOD has no sign-in of its own, so another website open in the same browser must not be able to change or
  * delete anything. Browsers mark such requests; workers and scripts send no mark.
  */
 export async function onlyFromOwnPages(c: Context, next: () => Promise<void>) {
