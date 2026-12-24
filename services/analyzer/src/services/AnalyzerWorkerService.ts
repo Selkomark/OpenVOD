@@ -18,13 +18,15 @@ export class AnalyzerWorkerService {
     console.log(`Starting Analyzer Worker loop on: ${subscription.name}...`);
 
     subscription.on('message', async (message) => {
+      let videoId: string | null = null;
       try {
         const payload = JSON.parse(message.data.toString());
-        const { videoId, diskPath } = payload;
+        const { diskPath } = payload;
+        videoId = payload.videoId;
         console.log(`[Analyzer] Analyzing video: ${videoId}`);
 
         // Set status to ANALYZING
-        await this.apiClient.updateStatus(videoId, 'ANALYZING');
+        await this.apiClient.updateStatus(videoId!, 'ANALYZING');
 
         // Probe video dimensions
         const { stdout: dimOut } = await execAsync(
@@ -47,8 +49,15 @@ export class AnalyzerWorkerService {
         ).catch(() => ({ stdout: '' }));
 
         const dims = dimOut.trim().split('x');
-        const width = parseInt(dims[0], 10) || 0;
-        const height = parseInt(dims[1], 10) || 0;
+        let width = parseInt(dims[0], 10) || 0;
+        let height = parseInt(dims[1], 10) || 0;
+        if (!width || !height) throw new Error('No video stream found');
+
+        // Phones store upright videos sideways, with a note to rotate them
+        const { stdout: rotationOut } = await execAsync(
+          `ffprobe -v error -select_streams v:0 -show_entries stream_side_data=rotation -of default=noprint_wrappers=1:nokey=1 "${diskPath}"`
+        );
+        if (Math.abs(parseInt(rotationOut, 10) || 0) % 180 === 90) [width, height] = [height, width];
         const duration = parseFloat(durOut.trim()) || 0;
         const codec = codecOut.trim() || 'unknown';
         const hasAudio = audioOut.trim().length > 0;
@@ -68,7 +77,7 @@ export class AnalyzerWorkerService {
         console.log(`[Analyzer] ${videoId}: ${width}x${height}, ${duration.toFixed(1)}s, codec=${codec}, audio=${hasAudio ? audioCodec : 'none'}`);
 
         // Store metadata via API
-        await this.apiClient.storeMetadata(videoId, metadata);
+        await this.apiClient.storeMetadata(videoId!, metadata);
 
         // Publish video_analyzed to trigger transcoding
         await analyzedTopic.publishMessage({
@@ -79,6 +88,7 @@ export class AnalyzerWorkerService {
         message.ack();
       } catch (err) {
         console.error('[Analyzer] Analysis failed:', err);
+        if (videoId) await this.apiClient.updateStatus(videoId, 'ERROR', 'This file could not be read as a video.');
         message.ack();
       }
     });

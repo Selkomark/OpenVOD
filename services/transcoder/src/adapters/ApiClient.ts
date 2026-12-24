@@ -18,6 +18,11 @@ export class ApiClient {
     }
   }
 
+  /** Tells that a long step is still running */
+  async heartbeat(videoId: string): Promise<void> {
+    await this.post(`/${videoId}/heartbeat`, {});
+  }
+
   async updateStatus(videoId: string, status: string, details?: string): Promise<void> {
     const payload: any = { status };
     if (details) payload.details = details;

@@ -1,36 +1,15 @@
-import React from 'react';
+import React, { useState } from 'react';
 import type { VideoData } from '../api';
 import { Play, Copy, Loader2, CheckCircle2 } from 'lucide-react';
 
 interface Props {
   video: VideoData;
+  onRetry: () => Promise<void>;
 }
 
-const statusColors = {
-  UPLOADED: 'bg-blue-500/20 text-blue-400 border-blue-500/30',
-  ANALYZING: 'bg-cyan-500/20 text-cyan-400 border-cyan-500/30',
-  TRANSCODING: 'bg-yellow-500/20 text-yellow-400 border-yellow-500/30',
-  TRANSCODED: 'bg-indigo-500/20 text-indigo-400 border-indigo-500/30',
-  PACKAGING: 'bg-purple-500/20 text-purple-400 border-purple-500/30',
-  PACKAGED: 'bg-pink-500/20 text-pink-400 border-pink-500/30',
-  READY_TO_PUBLISH: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30',
-  PUBLISHED: 'bg-green-500/20 text-green-400 border-green-500/30',
-  ERROR: 'bg-red-500/20 text-red-400 border-red-500/30',
-};
-
-const statusLabels = {
-  UPLOADED: 'Uploaded to Vault',
-  ANALYZING: 'Analyzing Media...',
-  TRANSCODING: 'Reticulating Splines...',
-  TRANSCODED: 'Transcoding Complete',
-  PACKAGING: 'Packaging Stream...',
-  PACKAGED: 'Packaging Complete',
-  READY_TO_PUBLISH: 'Ready to Publish',
-  PUBLISHED: 'Live!',
-  ERROR: 'Failed',
-};
-
-export function VideoStatusCard({ video }: Props) {
+export function VideoStatusCard({ video, onRetry }: Props) {
+  const [isRetrying, setIsRetrying] = useState(false);
+  const [retryError, setRetryError] = useState('');
   const isDone = ['READY_TO_PUBLISH', 'PUBLISHED'].includes(video.status);
   const isError = video.status === 'ERROR';
   
@@ -47,7 +26,8 @@ export function VideoStatusCard({ video }: Props) {
     'ERROR': -1
   };
   
-  const currentLevel = levels[video.status] || 0;
+  // After a failure: the last step that was reached
+  const currentLevel = levels[isError ? video.progress?.step ?? 'UPLOADED' : video.status] || 0;
   
   const steps = [
     { label: 'Upload to Vault', completed: currentLevel >= 1, processing: false, level: 1 },
@@ -88,7 +68,7 @@ export function VideoStatusCard({ video }: Props) {
                if (step.completed) {
                  icon = <CheckCircle2 className="w-5 h-5 text-green-400" />;
                  textClass = "text-green-400 font-medium";
-               } else if (step.processing) {
+               } else if (step.processing && !isError) {
                  icon = <Loader2 className="w-5 h-5 text-blue-400 animate-spin" />;
                  textClass = "text-blue-400 font-semibold";
                } else if (isError) {
@@ -113,7 +93,29 @@ export function VideoStatusCard({ video }: Props) {
             })}
           </div>
           
-          {video.details && <p className="text-sm text-gray-400 bg-black/20 p-2 rounded border border-white/5 font-mono mt-4">{video.details}</p>}
+          {isError && (
+            <p role="alert" className="text-sm text-red-300 mt-4">{video.progress?.failure ?? 'Something went wrong in this step.'}</p>
+          )}
+          {video.progress?.stalled && (
+            <p role="status" className="text-sm text-yellow-300 mt-4">
+              Nothing has happened for a while. The service for this step may not be running.
+            </p>
+          )}
+          {(isError || video.progress?.stalled) && (
+            <button
+              disabled={isRetrying}
+              onClick={async () => {
+                setIsRetrying(true);
+                setRetryError('');
+                try { await onRetry(); } catch (err: any) { setRetryError(err.message); }
+                setIsRetrying(false);
+              }}
+              className="bg-white/10 hover:bg-white/20 disabled:opacity-50 text-white text-sm px-4 py-2 rounded-full font-medium transition-all"
+            >
+              {isRetrying ? 'Trying again…' : 'Try again'}
+            </button>
+          )}
+          {retryError && <p role="alert" className="text-sm text-red-300">{retryError}</p>}
           
           {video.status === 'PUBLISHED' && (
             <button className="text-xs flex items-center gap-2 text-primary hover:text-white transition-colors mt-2">

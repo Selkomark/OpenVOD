@@ -24,7 +24,13 @@ export class ApiClient {
     await this.post(`/${videoId}/status`, payload);
   }
 
-  async storeDrmKeys(videoId: string, keyId: string, key: string): Promise<void> {
-    await this.post(`/${videoId}/drm-keys`, { keyId, key });
+  /** Makes this package the one that plays. Fails loudly: without it the new files are of no use. */
+  async storePackage(videoId: string, version: string, keyId: string, key: string): Promise<void> {
+    const res = await fetch(`${this.baseUrl}/${videoId}/package`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ version, keyId, key }),
+    });
+    if (!res.ok) throw new Error(`The API did not store the package: ${res.status}`);
   }
 }

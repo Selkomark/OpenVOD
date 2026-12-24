@@ -19,6 +19,7 @@ export class PackagerWorkerService {
 
     subscription.on('message', async (message) => {
       let videoId: string | null = null;
+      let outputDir: string | null = null;
       try {
         const payload = JSON.parse(message.data.toString());
         videoId = payload.videoId;
@@ -30,16 +31,15 @@ export class PackagerWorkerService {
         await new Promise(r => setTimeout(r, 2500));
 
         const inputDir = path.join(this.storageRootPath, 'transcoded', videoId!);
-        const outputDir = path.join(this.storageRootPath, 'packaged', videoId!);
-        
-        await fs.mkdir(outputDir, { recursive: true });
+        // A new folder each time: caches keep the old files, which need the old key
+        const version = crypto.randomBytes(8).toString('hex');
 
         const files = await fs.readdir(inputDir);
         const mp4Files = files.filter(f => f.endsWith('.mp4'));
 
         if (mp4Files.length === 0) {
           console.log(`No transcoded MP4 components detected internally for ${videoId}!`);
-          await this.apiClient.updateStatus(videoId!, 'ERROR', 'No mp4 chunks provided to wrap natively!');
+          await this.apiClient.updateStatus(videoId!, 'ERROR', 'There were no converted files to package.');
           message.ack();
           return;
         }
@@ -49,14 +49,20 @@ export class PackagerWorkerService {
         const drmKey = crypto.randomBytes(16).toString('hex');
         console.log(`Generated DRM keys for ${videoId}: keyId=${drmKeyId}`);
 
-        // Store keys in the database via API
-        await this.apiClient.storeDrmKeys(videoId!, drmKeyId, drmKey);
+        const packageDir = path.join(this.storageRootPath, 'packaged', videoId!, version);
+        outputDir = packageDir;
+        // Short files instead of one large one: players then ask for whole files, which a CDN can keep.
+        // They end in .mp4 because CDNs go by the extension, and not all know .m4s.
+        const output = async (name: string) => {
+          await fs.mkdir(path.join(packageDir, name), { recursive: true });
+          return `init_segment=${packageDir}/${name}/init.mp4,segment_template=${packageDir}/${name}/$Number$.mp4,playlist_name=${name}.m3u8,drm_label=key1`;
+        };
 
         const args: string[] = [];
         for (const file of mp4Files) {
           const filePath = path.join(inputDir, file);
           const stem = path.basename(file, '.mp4');
-          args.push(`in=${filePath},stream=video,output=${outputDir}/${stem}.mp4,playlist_name=${stem}.m3u8,drm_label=key1`);
+          args.push(`in=${filePath},stream=video,${await output(stem)}`);
         }
 
         // Extract audio if the source file has an audio track
@@ -64,31 +70,42 @@ export class PackagerWorkerService {
         const audioPath = path.join(inputDir, audioSource);
         const hasAudio = await this.probeHasAudio(audioPath);
         if (hasAudio) {
-          args.push(`in=${audioPath},stream=audio,output=${outputDir}/audio.mp4,playlist_name=audio.m3u8,drm_label=key1`);
+          args.push(`in=${audioPath},stream=audio,${await output('audio')}`);
           console.log(`Audio track detected in ${audioSource}, including in package.`);
         } else {
           console.log(`No audio track in ${audioSource}, packaging video-only.`);
         }
 
         // Output paths 
-        args.push('--hls_master_playlist_output', `${outputDir}/master.m3u8`);
-        args.push('--mpd_output', `${outputDir}/manifest.mpd`);
+        args.push('--hls_master_playlist_output', `${packageDir}/master.m3u8`);
+        args.push('--mpd_output', `${packageDir}/manifest.mpd`);
+        args.push('--segment_duration', '6');
+        // Several files would otherwise mean a live stream
+        args.push('--generate_static_live_mpd');
 
         // DRM Settings (per-video unique keys)
         args.push('--enable_raw_key_encryption');
-        args.push('--protection_scheme', 'cenc'); 
+        // Safari and iPhones only decrypt cbcs; Chrome plays it as well
+        args.push('--protection_scheme', 'cbcs');
+        // Where native HLS players fetch the key; without it they get no usable key
+        args.push('--hls_key_uri', `/api/videos/${videoId}/drm-key`);
         args.push('--clear_lead', '0');
         args.push('--keys', `label=key1:key_id=${drmKeyId}:key=${drmKey}`);
 
         await this.shakaAdapter.runPackager(args);
+
+        // Only now: until here the video plays from its previous folder with its previous key
+        await this.apiClient.storePackage(videoId!, version, drmKeyId, drmKey);
+        outputDir = null;
 
         console.log(`Successfully packaged dynamically: ${videoId}`);
         await this.apiClient.updateStatus(videoId!, 'PACKAGED');
 
       } catch (err: any) {
         console.error('Packaging failed!', err);
+        if (outputDir) await fs.rm(outputDir, { recursive: true, force: true });
         if (videoId) {
-          await this.apiClient.updateStatus(videoId, 'ERROR', 'Failed during Shaka construction!');
+          await this.apiClient.updateStatus(videoId, 'ERROR', 'The video could not be prepared for streaming.');
         }
       }
       

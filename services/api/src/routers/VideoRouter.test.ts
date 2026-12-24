@@ -1,0 +1,75 @@
+import { expect, test } from 'bun:test';
+import { createVideoRouter } from './VideoRouter';
+
+const withKey = '11111111-1111-4111-8111-111111111111';
+const withoutKey = '22222222-2222-4222-8222-222222222222';
+const videos: Record<string, any> = {
+  [withKey]: { metadata: { drm_key: '000102030405060708090a0b0c0d0eff' } },
+  [withoutKey]: { metadata: null },
+};
+const asked: string[] = [];
+const repo = { getVideo: async (id: string) => { asked.push(id); return videos[id]; } };
+const router = createVideoRouter({} as any, repo as any);
+
+test('gives native HLS players the raw 16 bytes of the key', async () => {
+  const res = await router.request(`/${withKey}/drm-key`);
+  expect(res.status).toBe(200);
+  expect(res.headers.get('content-type')).toBe('application/octet-stream');
+  expect([...new Uint8Array(await res.arrayBuffer())]).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 255]);
+});
+
+test('answers 404 for a video without a key and for an unknown video', async () => {
+  expect((await router.request(`/${withoutKey}/drm-key`)).status).toBe(404);
+  expect((await router.request('/33333333-3333-4333-8333-333333333333/drm-key')).status).toBe(404);
+});
+
+test('answers 404 for a malformed id without asking the database', async () => {
+  asked.length = 0;
+  expect((await router.request('/nonsense/drm-key')).status).toBe(404);
+  expect(asked).toEqual([]);
+});
+
+test('tries a failed step again, but not one that is still running', async () => {
+  const events: any[] = [];
+  let status = 'ERROR';
+  const failing = {
+    getVideo: async () => ({ id: withKey, status, gcs_path: 'file:///app/storage/ingest/x.mov', metadata: {}, created_at: new Date() }),
+    getHistory: async () => [
+      { status: 'PACKAGING', timestamp: new Date(), details: null },
+      { status: 'ERROR', timestamp: new Date(), details: 'The video could not be prepared for streaming.' },
+    ],
+    updateStatus: async (_id: string, next: string) => { status = next; events.push(next); },
+  };
+  const queue = { publishEvent: async (topic: string, payload: any) => { events.push(topic, payload.videoId); } };
+  const app = createVideoRouter({} as any, failing as any, queue as any);
+
+  expect((await app.request(`/${withKey}/retry`, { method: 'POST' })).status).toBe(200);
+  expect(events).toEqual(['TRANSCODED', 'package_task', withKey]);
+  expect((await app.request(`/${withKey}/retry`, { method: 'POST' })).status).toBe(409);
+});
+
+test('workers can report that they analyze or failed', async () => {
+  const seen: string[] = [];
+  const app = createVideoRouter({} as any, { updateStatus: async (_: string, s: string) => { seen.push(s); } } as any);
+  for (const status of ['ANALYZING', 'ERROR']) {
+    const res = await app.request(`/${withKey}/status`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ status }) });
+    expect(res.status).toBe(200);
+  }
+  expect(seen).toEqual(['ANALYZING', 'ERROR']);
+});
+
+test('a new package takes effect with its keys, and the player is told where it is', async () => {
+  const video: any = { id: withKey, status: 'PUBLISHED', metadata: { width: 640 }, created_at: new Date(), updated_at: new Date() };
+  const app = createVideoRouter({} as any, {
+    getVideo: async () => video, getHistory: async () => [], updateMetadata: async (_: string, m: any) => { video.metadata = m; },
+  } as any);
+  const path = async () => (await (await app.request(`/${withKey}`)).json() as any).stream_path;
+  const store = (body: any) => app.request(`/${withKey}/package`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const pack = { version: '0123456789abcdef', keyId: 'a'.repeat(32), key: 'b'.repeat(32) };
+
+  expect(await path()).toBe(`/storage/packaged/${withKey}`);
+  expect((await store({ ...pack, version: '../../ingest' })).status).toBe(400);
+  expect((await store(pack)).status).toBe(200);
+  expect(await path()).toBe(`/storage/packaged/${withKey}/0123456789abcdef`);
+  expect(video.metadata).toEqual({ width: 640, package: pack.version, drm_key_id: pack.keyId, drm_key: pack.key });
+});

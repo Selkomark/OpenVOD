@@ -97,6 +97,20 @@ export class VideoRepository {
       .executeTakeFirst()
   }
 
+  /** A long step is still running: keeps the recovery from starting it a second time */
+  async touch(id: string) {
+    await this.db.updateTable('videos').set({ updated_at: new Date() }).where('id', '=', id).execute()
+  }
+
+  async getHistory(id: string) {
+    return this.db
+      .selectFrom('pipeline_history')
+      .select(['status', 'timestamp', 'details'])
+      .where('video_id', '=', id)
+      .orderBy('timestamp')
+      .execute()
+  }
+
   async getAllVideos() {
     return this.db
       .selectFrom('videos')

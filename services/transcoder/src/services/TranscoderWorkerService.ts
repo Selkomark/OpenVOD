@@ -22,6 +22,7 @@ export class TranscoderWorkerService {
       
       message.ack();
 
+      const heartbeat = setInterval(() => this.apiClient.heartbeat(payload.videoId), 30_000);
       try {
         const outputDir = path.join(this.storageRootPath, 'transcoded', payload.videoId);
         await fs.mkdir(outputDir, { recursive: true });
@@ -34,7 +35,9 @@ export class TranscoderWorkerService {
         await this.apiClient.postRenditionComplete(payload.videoId, payload.resolution);
       } catch (err: any) {
         console.error(`Failed to transcode ${payload.resolution}p`, err);
-        await this.apiClient.updateStatus(payload.videoId, 'ERROR', `Failed on ${payload.resolution}p: ${err.message}`);
+        await this.apiClient.updateStatus(payload.videoId, 'ERROR', `The ${payload.resolution}p version could not be made.`);
+      } finally {
+        clearInterval(heartbeat);
       }
     });
   }

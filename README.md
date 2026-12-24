@@ -57,7 +57,7 @@ The system is designed around a PubSub event-driven data pipeline. Each stage of
 
 4. **DASH Packaging & DRM (`packager`)**
    - **Action**: The `packager` consumes `package_task`.
-   - **Process**: It intakes all generated standard `mp4` renditions and converts them into fragmented MP4s (`fMP4`) conforming to the DASH manifest standard (`stream.mpd`). It introduces encryption during this fragmenting phase. The status becomes `PACKAGING`. 
+   - **Process**: It intakes all generated standard `mp4` renditions and converts them into fragmented MP4s (`fMP4`) conforming to the DASH manifest standard (`stream.mpd`). Each size becomes short files of about 6 seconds, in a new folder for each packaging, so that a CDN can keep them. It introduces encryption during this fragmenting phase. The status becomes `PACKAGING`. 
    - **Event emitted**: `thumbnail_task`
 
 5. **Thumbnail Generation (`thumbnailer`)**
