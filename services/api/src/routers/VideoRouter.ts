@@ -50,7 +50,7 @@ export function createVideoRouter(videoController: VideoController, videoRepo: V
 
   router.get('/', async (c) => {
     const videos = await videoRepo.getAllVideos();
-    return c.json(videos);
+    return c.json(videos.map(video => ({ ...video, stream_path: streamPath(video) })));
   });
 
   // 2. Webhook/Callback for Rust Workers
@@ -82,7 +82,7 @@ export function createVideoRouter(videoController: VideoController, videoRepo: V
   // 3. Fetch specific video status
   router.get('/:id', async (c) => {
     const id = c.req.param('id');
-    const video = await videoRepo.getVideo(id);
+    const video = UUID.test(id) ? await videoRepo.getVideo(id) : undefined;
     if (!video) return c.json({ error: 'Not found' }, 404);
 
     // Deadman switch / Timeout automatic recovery. A failed video waits for the visitor to try again.

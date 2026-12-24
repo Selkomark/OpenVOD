@@ -21,6 +21,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({ src, videoId }) => {
   const rotated = useRotateToFullscreen(player);
 
   useEffect(() => {
+    if (needsNativeHLS) return; // It fetches the key itself
     fetch(`/api/videos/${videoId}/drm-keys`)
       .then(res => res.json())
       .then(data => {
@@ -44,7 +45,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({ src, videoId }) => {
   };
 
   // Wait for DRM keys before rendering the player
-  if (!drmKeys) {
+  if (!drmKeys && !needsNativeHLS) {
     return (
       <div className="w-full h-full bg-black flex items-center justify-center">
         <div className="animate-spin w-8 h-8 border-2 border-white/20 border-t-white rounded-full"></div>
@@ -57,7 +58,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({ src, videoId }) => {
       <MediaPlayer 
         ref={player}
         className="w-full h-full border-none rounded-none ring-0 outline-none" 
-        style={{ borderRadius: 0, border: 'none', maxWidth: '100%' } as React.CSSProperties}
+        style={{ borderRadius: 0, border: 'none', maxWidth: '100%' }}
         src={src} 
         autoPlay 
         crossOrigin

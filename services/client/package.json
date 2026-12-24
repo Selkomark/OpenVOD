@@ -11,10 +11,11 @@
     "test": "vitest"
   },
   "dependencies": {
+    "@vidstack/react": "^1.11.17",
     "lucide-react": "^1.8.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
-    "@vidstack/react": "^1.11.17"
+    "react-router": "^7.18.8"
   },
   "devDependencies": {
     "@types/react": "^18.2.66",

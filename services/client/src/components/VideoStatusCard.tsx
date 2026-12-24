@@ -7,30 +7,6 @@ interface Props {
   onRetry: () => Promise<void>;
 }
 
-const statusColors = {
-  UPLOADED: 'bg-blue-500/20 text-blue-400 border-blue-500/30',
-  ANALYZING: 'bg-cyan-500/20 text-cyan-400 border-cyan-500/30',
-  TRANSCODING: 'bg-yellow-500/20 text-yellow-400 border-yellow-500/30',
-  TRANSCODED: 'bg-indigo-500/20 text-indigo-400 border-indigo-500/30',
-  PACKAGING: 'bg-purple-500/20 text-purple-400 border-purple-500/30',
-  PACKAGED: 'bg-pink-500/20 text-pink-400 border-pink-500/30',
-  READY_TO_PUBLISH: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30',
-  PUBLISHED: 'bg-green-500/20 text-green-400 border-green-500/30',
-  ERROR: 'bg-red-500/20 text-red-400 border-red-500/30',
-};
-
-const statusLabels = {
-  UPLOADED: 'Uploaded to Vault',
-  ANALYZING: 'Analyzing Media...',
-  TRANSCODING: 'Reticulating Splines...',
-  TRANSCODED: 'Transcoding Complete',
-  PACKAGING: 'Packaging Stream...',
-  PACKAGED: 'Packaging Complete',
-  READY_TO_PUBLISH: 'Ready to Publish',
-  PUBLISHED: 'Live!',
-  ERROR: 'Failed',
-};
-
 export function VideoStatusCard({ video, onRetry }: Props) {
   const [isRetrying, setIsRetrying] = useState(false);
   const [retryError, setRetryError] = useState('');

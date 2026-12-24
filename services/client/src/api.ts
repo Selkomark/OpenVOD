@@ -4,8 +4,9 @@ export interface VideoData {
   gcs_path: string;
   size_bytes: string;
   status: 'UPLOADED' | 'ANALYZING' | 'TRANSCODING' | 'TRANSCODED' | 'PACKAGING' | 'PACKAGED' | 'THUMBNAILING' | 'READY_TO_PUBLISH' | 'PUBLISHED' | 'ERROR';
-  /** Folder of the playlists. Only on a single video, as is the progress */
-  stream_path?: string;
+  /** Folder of the playlists */
+  stream_path: string;
+  /** Only on a single video */
   progress?: {
     step: VideoData['status'];
     failure?: string;
@@ -22,10 +23,13 @@ export interface VideoData {
   updated_at: string;
 }
 
+export class NotFoundError extends Error {}
+
 const API_BASE = '/api/videos';
 
 export async function pollVideoStatus(id: string) {
   const res = await fetch(`${API_BASE}/${id}`);
+  if (res.status === 404) throw new NotFoundError();
   if (!res.ok) throw new Error('Failed to fetch status');
   return res.json() as Promise<VideoData>;
 }
