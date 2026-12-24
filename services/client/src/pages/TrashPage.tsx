@@ -32,7 +32,7 @@ export function TrashPage() {
     const one = which.length === 1;
     const agreed = await confirm({
       title: one ? `Delete “${which[0]!.title}” forever?` : `Delete ${which.length} videos forever?`,
-      text: `The original and all copies ${one ? 'of this video' : 'of these videos'} are removed from the Mac. This can not be undone.`,
+      text: `The original and all copies ${one ? 'of this video' : 'of these videos'} are removed from the server. This can not be undone.`,
       action: 'Delete forever',
     });
     if (agreed) await change(() => purgeVideos(which.map(v => v.id)), one ? 'Deleted forever' : `${which.length} videos deleted forever`);

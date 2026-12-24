@@ -9,7 +9,7 @@ const MARKER = '.vod-second-disk';
 
 /**
  * A folder on another disk. When that disk is not connected, the same path can lead to an empty folder on the
- * Mac's own disk. So the folder has a marker, and without it nothing is written.
+ * server's own disk. So the folder has a marker, and without it nothing is written.
  */
 export class SecondDiskAdapter {
   constructor(private readonly root: string) {}

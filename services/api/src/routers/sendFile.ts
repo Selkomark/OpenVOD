@@ -30,7 +30,7 @@ export async function sendFile(c: Context, { path, name }: { path: string; name:
 }
 
 function attachment(name: string) {
-  // Characters that are not allowed in file names on a Mac, on Windows or in this header
+  // Characters that are not allowed in file names on macOS, on Windows or in this header
   const safe = name.replace(/[/\\]/g, ' ').replace(/[\u0000-\u001f:*?"<>|;]/g, '_').trim() || 'video';
   const encoded = encodeURIComponent(safe).replace(/['()*]/g, ch => `%${ch.charCodeAt(0).toString(16).toUpperCase()}`);
   return `attachment; filename="${safe.replace(/[^\x20-\x7e]/g, '_')}"; filename*=UTF-8''${encoded}`;

@@ -34,7 +34,7 @@ export async function fetchPieces(url: string, { signal, onProgress, fetch: load
     } catch (err) {
       signal.throwIfAborted();
       if (err instanceof Final) throw err;
-      if (++failures === TRIES) throw new Error('vod could not be reached. Is the Mac awake?');
+      if (++failures === TRIES) throw new Error('vod could not be reached. Is its server on?');
       await wait(1000 * failures);
     }
   }

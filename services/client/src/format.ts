@@ -7,7 +7,7 @@ export function formatDuration(seconds: number) {
   return hours ? `${hours}:${two(minutes)}:${two(s % 60)}` : `${minutes}:${two(s % 60)}`;
 }
 
-/** In the units that a Mac shows */
+/** In units of 1000, as disks are sold */
 export function formatSize(bytes: number) {
   if (bytes >= 1e10) return `${Math.round(bytes / 1e9)} GB`;
   if (bytes >= 1e9) return `${(bytes / 1e9).toFixed(1)} GB`;

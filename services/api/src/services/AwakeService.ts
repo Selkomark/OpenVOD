@@ -6,11 +6,11 @@ const NAME = 'keep_awake';
 
 export interface HelperReport {
   on_power: boolean;
-  /** Whether the helper keeps the Mac awake at this moment */
+  /** Whether the helper keeps the server awake at this moment */
   awake: boolean;
 }
 
-/** vod runs in containers, which can not keep the Mac awake. A helper on the Mac follows this setting. */
+/** vod runs in containers, which can not keep the server awake. A helper on the server follows this setting. */
 export class AwakeService {
   private report?: HelperReport & { at: number };
 

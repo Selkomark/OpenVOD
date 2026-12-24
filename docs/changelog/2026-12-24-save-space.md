@@ -15,7 +15,7 @@ Last of four steps of the new vod.
 ## Second disk
 
 - **Off by default.** `docker-compose.second-disk.yml` adds the folder, set in `.env`. It is a file of its own, so that nothing changes for those who do not use it.
-- Copies start after "Use this folder" in the settings. That puts a marker in the folder. **Without the marker nothing is written**, because the path of a disk that is not connected can lead to a folder on the Mac's own disk.
+- Copies start after "Use this folder" in the settings. That puts a marker in the folder. **Without the marker nothing is written**, because the path of a disk that is not connected can lead to a folder on the server's own disk.
 - An original is copied once its video is ready, and every hour vod looks for missing copies. Each copy is read again and compared before it gets its name. Later checks only compare the size, so damage that leaves the size alone is not noticed.
 - **vod never deletes a copy**, also not when the video or its original is deleted. 500 MB stay free on the disk.
 - Copies have the name of the file and the id of the video, so that they can be found without vod.

@@ -7,7 +7,7 @@ import { createTestDatabase, testDatabaseUrl } from '../testing/database';
 import { onlyFromOwnPages } from './answers';
 import { createAwakeRouter } from './AwakeRouter';
 
-describe.skipIf(!testDatabaseUrl)('keeping the Mac awake', () => {
+describe.skipIf(!testDatabaseUrl)('keeping the server awake', () => {
   let database: Awaited<ReturnType<typeof createTestDatabase>>;
   let app: Hono, now: number;
 

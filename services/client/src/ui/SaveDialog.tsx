@@ -83,7 +83,7 @@ export function SaveDialog({ videos, onClose }: { videos: VideoData[]; onClose: 
         <button type="button" aria-label="Close" className="icon-btn" onClick={onClose}><Icon name="close" size={22} /></button>
       </div>
       <div className="mt-2 flex flex-col gap-4">
-        <p className="text-muted">{files ? <>Ready. Choose <strong className="text-ink">Save {videos.length === 1 ? 'Video' : `${videos.length} Videos`}</strong> in the next step to put {videos.length === 1 ? 'it' : 'them'} in Photos.</> : 'Then it plays without a connection, also when the Mac is asleep.'}</p>
+        <p className="text-muted">{files ? <>Ready. Choose <strong className="text-ink">Save {videos.length === 1 ? 'Video' : `${videos.length} Videos`}</strong> in the next step to put {videos.length === 1 ? 'it' : 'them'} in Photos.</> : 'Then it plays without a connection, also when the server is off.'}</p>
         {state && (
           <div className="flex flex-col gap-2">
             <Bar percent={state.part * 100} label="Loading" />

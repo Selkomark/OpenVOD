@@ -8,7 +8,7 @@ export function StorageBar({ use: { disk, total } }: { use: StorageUse }) {
   const width = (bytes: number) => (bytes ? `max(4px, ${(bytes / (disk?.total ?? used)) * 100}%)` : '0');
   return (
     <div className="flex min-w-0 flex-[1_1_300px] flex-col gap-2 md:max-w-[520px]">
-      <div className="text-sm font-semibold">{formatSize(used)} used{disk && `, ${formatSize(disk.free)} free on this Mac`}</div>
+      <div className="text-sm font-semibold">{formatSize(used)} used{disk && `, ${formatSize(disk.free)} free on the disk`}</div>
       <div aria-hidden="true" className="flex h-3 gap-[3px] overflow-hidden rounded-md bg-line">
         <span className="bg-accent" style={{ width: width(total.original) }} /><span className="bg-streaming" style={{ width: width(copies) }} />
       </div>

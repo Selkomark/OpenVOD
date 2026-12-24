@@ -129,7 +129,7 @@ export class StorageAdapter {
   }
 
   /**
-   * The disk that holds the storage folder. In Docker on a Mac `df` reports the Mac's own disk for a mounted
+   * The disk that holds the storage folder. In Docker, also in Docker Desktop, `df` reports the host's own disk for a mounted
    * folder, while statfs of Node and Bun multiplies with the wrong block size.
    */
   async disk(): Promise<{ total: number; free: number } | null> {

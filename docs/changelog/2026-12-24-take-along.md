@@ -18,11 +18,11 @@ Third of four steps of the new vod.
 - The video is loaded in pieces of 8 MB. A lost connection costs one piece, and the phone does not need the whole video in its memory.
 - Other devices download the file directly.
 
-## Keeping the Mac awake
+## Keeping the server awake
 
-- vod runs in containers, which can not keep the Mac awake. `keep-awake/keep-awake.sh` does that on the Mac, with `caffeinate -s`, while the switch in the settings is on and the Mac is on power.
+- vod runs in containers, which can not keep the server awake. `keep-awake/keep-awake.sh` does that on macOS, with `caffeinate -s`, while the switch in the settings is on and the computer is on power. There is no helper for Linux, where sleep can be turned off in the system.
 - **It is not installed by itself.** `./keep-awake/keep-awake.sh install` starts it at every login, `uninstall` removes it, and `status` tells what it does.
 - It reports to the API every 20 seconds, so that the settings page can tell whether it is running.
-- **Closing the lid still puts a MacBook to sleep**, unless a display, a keyboard and a mouse are connected as well.
+- **Closing the lid still puts a laptop with macOS to sleep**, unless a display, a keyboard and a mouse are connected as well.
 
 Migration `0008_settings` adds a table for settings.

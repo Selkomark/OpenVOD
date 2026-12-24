@@ -1,5 +1,5 @@
 #!/bin/bash
-# Keeps this Mac awake while it is on power and "Keep the Mac awake on power" is on in the settings of vod.
+# Keeps this Mac awake while it is on power and "Keep the server awake on power" is on in the settings of vod.
 #
 #   keep-awake.sh install     starts it now and at every login
 #   keep-awake.sh uninstall   stops it and removes everything that install made
@@ -49,7 +49,7 @@ run() {
 }
 
 install() {
-  [ "$(uname)" = Darwin ] || { echo 'This helper is for a Mac.' >&2; exit 1; }
+  [ "$(uname)" = Darwin ] || { echo 'This helper is for macOS. On Linux, turn off sleep in the settings of the system.' >&2; exit 1; }
   case $API in *[!A-Za-z0-9:/._-]*) echo 'VOD_API has characters that an address can not have.' >&2; exit 1 ;; esac
   mkdir -p "$HOME_DIR" "$(dirname "$AGENT")"
   # A copy, so that it goes on when this folder is moved or on another branch

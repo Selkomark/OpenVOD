@@ -87,7 +87,7 @@ async function request<T>(path: string, method = 'GET', body?: unknown, keepaliv
   if (body instanceof Blob) init.body = body;
   else if (body !== undefined) { init.body = JSON.stringify(body); init.headers = { 'Content-Type': 'application/json' }; }
 
-  const res = await fetch(`/api${path}`, init).catch(() => { throw new Error('vod could not be reached. Is the Mac awake?'); });
+  const res = await fetch(`/api${path}`, init).catch(() => { throw new Error('vod could not be reached. Is its server on?'); });
   const answer = await res.json().catch(() => null);
   if (res.status === 404) throw new NotFoundError(answer?.error ?? 'Not found');
   if (!res.ok || answer === null) throw new Error(answer?.error ?? `vod did not answer (${res.status})`);
@@ -144,7 +144,7 @@ export const fetchSecondDisk = () => request<SecondDisk>('/second-disk');
 export const acceptSecondDisk = () => request<SecondDisk>('/second-disk/use', 'POST');
 export const copyToSecondDisk = () => request<SecondDisk>('/second-disk/copy', 'POST');
 
-/** Keeping the Mac awake. Only a helper on the Mac itself can do that, and it follows this setting. */
+/** Keeping the server awake. Only a helper on the server itself can do that, and it follows this setting. */
 export interface Awake {
   enabled: boolean;
   /** Null when no helper has reported in the last minutes */

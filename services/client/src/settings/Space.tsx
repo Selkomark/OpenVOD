@@ -55,7 +55,7 @@ export function Space() {
       <dl className="flex flex-col">
         {KINDS.map(({ kind, name }) => <div key={kind} className="flex min-h-[40px] items-center justify-between gap-4 border-b border-line"><dt>{name}</dt><dd className="font-semibold">{use.total[kind] ? formatSize(use.total[kind]) : 'None'}</dd></div>)}
         {trash > 0 && <div className="flex min-h-[44px] items-center justify-between gap-4 border-b border-line text-muted"><dt>Of all this, in the <Link to="/trash" className="inline-flex min-h-[44px] items-center text-ink underline decoration-line underline-offset-4 hover:text-accent">trash</Link></dt><dd>{formatSize(trash)}</dd></div>}
-        {use.disk && <div className="flex min-h-[40px] items-center justify-between gap-4"><dt>Free on this Mac</dt><dd className="font-semibold">{formatSize(use.disk.free)}</dd></div>}
+        {use.disk && <div className="flex min-h-[40px] items-center justify-between gap-4"><dt>Free on the disk</dt><dd className="font-semibold">{formatSize(use.disk.free)}</dd></div>}
       </dl>
 
       {rows.length > 0 && (

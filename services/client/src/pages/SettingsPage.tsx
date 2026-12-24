@@ -40,24 +40,25 @@ function KeepAwake() {
   };
 
   const now = !awake ? null
-    : !awake.helper ? (awake.enabled ? 'No effect yet: the helper is not running on the Mac.' : 'The helper is not running on the Mac.')
-    : !awake.enabled ? 'The Mac sleeps as usual.'
-    : awake.helper.awake ? 'The Mac stays awake now.'
-    : awake.helper.on_power ? 'Starting…' : 'The Mac is on battery, so it sleeps as usual.';
+    : !awake.helper ? (awake.enabled ? 'No effect yet: the helper is not running on the server.' : 'The helper is not running on the server.')
+    : !awake.enabled ? 'The server sleeps as usual.'
+    : awake.helper.awake ? 'The server stays awake now.'
+    : awake.helper.on_power ? 'Starting…' : 'The server is on battery, so it sleeps as usual.';
 
   return (
     <section className="flex flex-col gap-3 rounded-[20px] bg-raised p-5" aria-labelledby="awake">
       <div className="flex items-center justify-between gap-4">
-        <SectionTitle id="awake">Keep the Mac awake on power</SectionTitle>
+        <SectionTitle id="awake">Keep the server awake on power</SectionTitle>
         <Switch labelledBy="awake" checked={awake?.enabled ?? false} disabled={!awake} onChange={change} />
       </div>
-      <p className="max-w-[62ch] text-muted">Videos play only while the Mac is awake. This keeps it awake as long as it is charging. Its screen can still turn off.</p>
+      <p className="max-w-[62ch] text-muted">Only needed if vod runs on a computer that goes to sleep, such as a laptop. Videos play only while it is awake. This keeps it awake as long as it is on power. Its screen can still turn off.</p>
       <p role="status" className="font-semibold">{error || now}</p>
-      <p className="max-w-[62ch] text-sm text-muted">Closing the lid of a MacBook still puts it to sleep, unless a display, a keyboard and a mouse are connected as well.</p>
+      <p className="max-w-[62ch] text-sm text-muted">Closing the lid of a laptop can still put it to sleep.</p>
       {awake && !awake.helper && (
         <div className="flex flex-col gap-2 border-t border-line pt-4 text-sm">
-          <p className="text-muted">vod runs in containers that can not keep the Mac awake themselves. A small helper does it. To install it, run this on the Mac, in the folder of vod:</p>
+          <p className="text-muted">vod runs in containers that can not keep the server awake themselves. On macOS a small helper does it. To install it, run this on the server, in the folder of vod:</p>
           <code className="overflow-x-auto rounded-xl bg-ground px-4 py-3 text-[14px]">./keep-awake/keep-awake.sh install</code>
+          <p className="text-muted">There is no helper for Linux. Turn off sleep in the settings of the system instead.</p>
         </div>
       )}
     </section>
