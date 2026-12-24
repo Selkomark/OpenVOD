@@ -68,7 +68,8 @@ The server MUST follow strictly enforced Clean Architecture layers with unidirec
 ## Environment & Runtime
 - **Runtime**: Bun (v1.x)
 - **Node**: Node.js LTS (managed via `.nvmrc`)
-- **Docker (Local Dev)**: ALWAYS prioritize completely volume-based orchestration. DO NOT use `COPY` instructions in Dockerfiles to embed source code during local development. Rely entirely on `docker-compose.yml` volumes to map local source directly to the container, and use anonymous volumes to strictly isolate and protect the auto-generated internal `node_modules` paths.
+- **Docker (Local Dev)**: ALWAYS prioritize completely volume-based orchestration. DO NOT use `COPY` instructions in Dockerfiles to embed source code during local development. Rely entirely on `docker-compose.dev.yml` volumes to map local source directly to the container, and use anonymous volumes to strictly isolate and protect the auto-generated internal `node_modules` paths.
+- **Docker (Production)**: `docker-compose.yml` alone runs finished images, which contain the source and need no mounts except the data. Every Dockerfile has a `development` stage without source and a `production` stage, which is the default.
 
 ## Backend
 - **Framework**: Hono Server running natively on Bun (`Bun.serve()`).

@@ -1,4 +1,5 @@
-FROM oven/bun:1
+# The source is mounted by docker-compose.dev.yml and never copied here
+FROM oven/bun:1 AS development
 
 # Install FFmpeg
 RUN apt-get update && apt-get install -y ffmpeg && rm -rf /var/lib/apt/lists/*
@@ -11,9 +12,13 @@ COPY services/thumbnailer/package.json ./services/thumbnailer/
 
 RUN bun install
 
-# Copy service code
 WORKDIR /app/services/thumbnailer
+
+CMD ["bun", "run", "dev"]
+
+
+FROM development AS production
+
 COPY services/thumbnailer/ .
 
-# Run the transcoder node natively natively under watch bounds
-CMD ["bun", "--watch", "src/index.ts"]
+CMD ["bun", "run", "start"]

@@ -90,9 +90,16 @@ This pipeline deploys W3C ClearKey Encryption via Google's `shaka-packager`.
 
 ## Running it on your own server
 
-OpenVOD runs in Docker, on Linux as well as on macOS.
+OpenVOD runs in Docker, on Linux as well as on macOS. This builds and starts it on [http://localhost:5173](http://localhost:5173):
+
+```bash
+docker compose up -d --build
+```
+
+To update, get the new version with `git pull` and run the same command again. Always with `--build`: the containers run finished images and do not see changed files. Uploads and downloads that are running go on after the update. Wait until no video is being converted.
 
 - **Processor**: the packager's image contains a program for x86-64. An ARM machine has to emulate it, as Docker Desktop does.
+- **After a restart of the computer** everything starts again with Docker, unless it was stopped with `docker compose stop` or `down`. Docker Desktop has to be set to start when you sign in.
 - **Use HTTPS**: browsers only allow encrypted playback, and copies of unfinished uploads, on `localhost` or over HTTPS. Put a proxy or a tunnel in front of port 5173.
 - **OpenVOD has no sign-in**: everyone who can open it can also delete videos. Only let people you trust reach it.
 - **Close the other ports**: `docker-compose.yml` also publishes the database (5432, with a default password), the queue (8085), the API (3000) and Adminer (8080) on all network interfaces. Docker's own rules can let them through a firewall such as `ufw`. On a server, publish them on `127.0.0.1` only.
@@ -110,20 +117,22 @@ SECOND_DISK=/mnt/backup/vod
 ## Local Development Context
 
 ### Accessing the App
-Once Docker Compose is successfully running, open your browser to view the client UI:
-**[http://localhost:5173](http://localhost:5173)**
+The development setup mounts the source, so that every change shows at once. It uses the same ports and data as the finished build, so only one of them can run.
 
 ```bash
 # Install root/workspace dependencies
 nvm use
 bun install
 
-# Rebuild and start fresh (Reset Database & Storage)
-bun run docker:reset
+# Start for development, with docker-compose.dev.yml
+bun run docker:dev
 
-# Or, start normally
+# Back to the finished build
 bun run docker:up
+
+# Rebuild and start fresh (Reset Database & Storage), as the finished build
+bun run docker:reset
 
 # Tear down
 bun run docker:down
-\`\`\`
+```
