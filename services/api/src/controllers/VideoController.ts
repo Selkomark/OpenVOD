@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { VideoService } from '../services/VideoService';
 
 export const UpdateStatusSchema = z.object({
-  status: z.enum(['UPLOADED', 'TRANSCODING', 'TRANSCODED', 'PACKAGING', 'PACKAGED', 'THUMBNAILING', 'READY_TO_PUBLISH', 'PUBLISHED']),
+  status: z.enum(['UPLOADED', 'ANALYZING', 'TRANSCODING', 'TRANSCODED', 'PACKAGING', 'PACKAGED', 'THUMBNAILING', 'READY_TO_PUBLISH', 'PUBLISHED', 'ERROR']),
   details: z.string().optional(),
 });
 

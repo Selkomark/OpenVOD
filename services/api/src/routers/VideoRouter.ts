@@ -4,9 +4,25 @@ import type { VideoController } from '../controllers/VideoController';
 import { UpdateStatusSchema } from '../controllers/VideoController';
 import type { VideoRepository } from '../repositories/VideoRepository';
 import { PubSubAdapter } from '../adapters/PubSubAdapter';
+import type { VideoStatus } from '../db/types';
+import { AUTO_RECOVERED, describeProgress, resumeFrom } from '../services/progress';
+
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 export function createVideoRouter(videoController: VideoController, videoRepo: VideoRepository, pubSubAdapter?: PubSubAdapter) {
   const router = new Hono();
+
+  // Sends the queue event of a stopped step again. The status is set first: a quick worker must not be overwritten.
+  const resume = async (video: any, step: VideoStatus, details: string): Promise<VideoStatus> => {
+    const { event, status } = resumeFrom(step);
+    await videoRepo.updateStatus(video.id, status, details);
+    await pubSubAdapter?.publishEvent(event, {
+      videoId: video.id,
+      diskPath: video.gcs_path.replace('file://', ''),
+      targetResolutions: video.metadata?.target_resolutions || [1080],
+    });
+    return status;
+  };
 
   // 1. Direct Multipart Form Upload
   router.post('/upload', async (c) => {
@@ -49,48 +65,45 @@ export function createVideoRouter(videoController: VideoController, videoRepo: V
     return c.json({ success: true });
   });
 
+  router.post('/:id/heartbeat', async (c) => {
+    const id = c.req.param('id');
+    if (!UUID.test(id)) return c.json({ error: 'Not found' }, 404);
+    await videoRepo.touch(id);
+    return c.json({ success: true });
+  });
+
   // 3. Fetch specific video status
   router.get('/:id', async (c) => {
     const id = c.req.param('id');
     const video = await videoRepo.getVideo(id);
     if (!video) return c.json({ error: 'Not found' }, 404);
 
-    // Deadman switch / Timeout automatic recovery
+    // Deadman switch / Timeout automatic recovery. A failed video waits for the visitor to try again.
     const STALL_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes
     try {
       const timeSinceUpdate = Date.now() - new Date(video.updated_at as string | Date).getTime();
-      
-      if (timeSinceUpdate > STALL_TIMEOUT_MS) {
-        if (['UPLOADED', 'ANALYZING', 'TRANSCODING', 'ERROR'].includes(video.status)) {
-            if (pubSubAdapter) {
-                console.log(`[Recovery] Video ${id} natively stalled in ${video.status}. Re-emitting video_uploaded.`);
-                const diskPath = video.gcs_path.replace('file://', '');
-                await pubSubAdapter.publishEvent('video_uploaded', { videoId: id, diskPath });
-                await videoRepo.updateStatus(id, 'UPLOADED', 'Auto-recovered stalled transcode via Polling');
-                video.status = 'UPLOADED' as any;
-            }
-        } else if (['TRANSCODED', 'PACKAGING'].includes(video.status)) {
-            if (pubSubAdapter) {
-                console.log(`[Recovery] Video ${id} natively stalled in ${video.status}. Re-emitting package_task.`);
-                await pubSubAdapter.publishEvent('package_task', { videoId: id });
-                await videoRepo.updateStatus(id, 'TRANSCODED', 'Auto-recovered stalled Packager via Polling');
-                video.status = 'TRANSCODED' as any;
-            }
-        } else if (video.status === 'PACKAGED') {
-            if (pubSubAdapter) {
-                console.log(`[Recovery] Video ${id} natively stalled in PACKAGED. Re-emitting thumbnail_task.`);
-                const diskPath = video.gcs_path.replace('file://', '');
-                const metadata: any = video.metadata || {};
-                const targetResolutions = metadata.target_resolutions || [1080];
-                await pubSubAdapter.publishEvent('thumbnail_task', { videoId: id, diskPath, targetResolutions });
-            }
-        }
+      if (timeSinceUpdate > STALL_TIMEOUT_MS && !['ERROR', 'READY_TO_PUBLISH', 'PUBLISHED'].includes(video.status)) {
+        console.log(`[Recovery] Video ${id} stalled in ${video.status}.`);
+        video.status = await resume(video, video.status, `${AUTO_RECOVERED} after no progress in ${video.status}`);
       }
     } catch (e) {
       console.error("[Recovery] Validation block failed natively:", e);
     }
 
-    return c.json(video);
+    return c.json({ ...video, progress: describeProgress(video, await videoRepo.getHistory(id)) });
+  });
+
+  // 3b. Try again after a failed or stalled step
+  router.post('/:id/retry', async (c) => {
+    const id = c.req.param('id');
+    const video = UUID.test(id) ? await videoRepo.getVideo(id) : undefined;
+    if (!video) return c.json({ error: 'Not found' }, 404);
+
+    const { step, failure, stalled } = describeProgress(video, await videoRepo.getHistory(id));
+    if (!failure && !stalled) return c.json({ error: 'This video is not waiting for another try' }, 409);
+
+    await resume(video, step, 'Another try');
+    return c.json({ success: true });
   });
 
   // 4. Register Rendition Targets
@@ -161,7 +174,7 @@ export function createVideoRouter(videoController: VideoController, videoRepo: V
   // 7b. Get the raw 16-byte key (fetched by native HLS players: Safari and iPhones)
   router.get('/:id/drm-key', async (c) => {
     const id = c.req.param('id');
-    if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) return c.json({ error: 'Not found' }, 404);
+    if (!UUID.test(id)) return c.json({ error: 'Not found' }, 404);
 
     const video = await videoRepo.getVideo(id);
     const key = (video?.metadata as any)?.drm_key;

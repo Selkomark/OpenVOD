@@ -39,7 +39,7 @@ export class PackagerWorkerService {
 
         if (mp4Files.length === 0) {
           console.log(`No transcoded MP4 components detected internally for ${videoId}!`);
-          await this.apiClient.updateStatus(videoId!, 'ERROR', 'No mp4 chunks provided to wrap natively!');
+          await this.apiClient.updateStatus(videoId!, 'ERROR', 'There were no converted files to package.');
           message.ack();
           return;
         }
@@ -91,7 +91,7 @@ export class PackagerWorkerService {
       } catch (err: any) {
         console.error('Packaging failed!', err);
         if (videoId) {
-          await this.apiClient.updateStatus(videoId, 'ERROR', 'Failed during Shaka construction!');
+          await this.apiClient.updateStatus(videoId, 'ERROR', 'The video could not be prepared for streaming.');
         }
       }
       

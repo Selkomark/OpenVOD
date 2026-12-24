@@ -3,7 +3,7 @@ import { UploadDropzone } from './components/UploadDropzone';
 import { VideoStatusCard } from './components/VideoStatusCard';
 import { VideoPlayer, playlistName } from './components/VideoPlayer';
 import { VideoGallery } from './components/VideoGallery';
-import { uploadDirectly, pollVideoStatus, type VideoData } from './api';
+import { uploadDirectly, pollVideoStatus, retryVideo, type VideoData } from './api';
 import { Plus, X, Upload } from 'lucide-react';
 
 function App() {
@@ -21,6 +21,8 @@ function App() {
   });
 
   const [video, setVideo] = useState<VideoData | null>(null);
+  // Asking for the status stops after a failure and starts again with another try
+  const [tries, setTries] = useState(0);
 
   // Initial fetch for the active video if accessed directly via URL
   useEffect(() => {
@@ -48,7 +50,14 @@ function App() {
     }, 2000);
 
     return () => clearInterval(interval);
-  }, [activeVideoId]);
+  }, [activeVideoId, tries]);
+
+  const handleRetry = async () => {
+    if (!activeVideoId) return;
+    await retryVideo(activeVideoId);
+    setVideo(await pollVideoStatus(activeVideoId));
+    setTries(n => n + 1);
+  };
 
   const handleUpload = async (file: File) => {
     try {
@@ -126,7 +135,7 @@ function App() {
           <div className="w-full flex flex-col items-center animate-in fade-in duration-500 ease-out">
             {!isReady && !isModalOpen && video && (
               <div className="max-w-5xl w-full mt-8 px-4">
-                <VideoStatusCard video={video} />
+                <VideoStatusCard video={video} onRetry={handleRetry} />
               </div>
             )}
 
@@ -177,7 +186,7 @@ function App() {
             <div className="p-8 bg-background/50">
               {activeVideoId && video ? (
                 <div className="-mt-8">
-                  <VideoStatusCard video={video} />
+                  <VideoStatusCard video={video} onRetry={handleRetry} />
                 </div>
               ) : (
                 <UploadDropzone

@@ -28,3 +28,32 @@ test('answers 404 for a malformed id without asking the database', async () => {
   expect((await router.request('/nonsense/drm-key')).status).toBe(404);
   expect(asked).toEqual([]);
 });
+
+test('tries a failed step again, but not one that is still running', async () => {
+  const events: any[] = [];
+  let status = 'ERROR';
+  const failing = {
+    getVideo: async () => ({ id: withKey, status, gcs_path: 'file:///app/storage/ingest/x.mov', metadata: {}, created_at: new Date() }),
+    getHistory: async () => [
+      { status: 'PACKAGING', timestamp: new Date(), details: null },
+      { status: 'ERROR', timestamp: new Date(), details: 'The video could not be prepared for streaming.' },
+    ],
+    updateStatus: async (_id: string, next: string) => { status = next; events.push(next); },
+  };
+  const queue = { publishEvent: async (topic: string, payload: any) => { events.push(topic, payload.videoId); } };
+  const app = createVideoRouter({} as any, failing as any, queue as any);
+
+  expect((await app.request(`/${withKey}/retry`, { method: 'POST' })).status).toBe(200);
+  expect(events).toEqual(['TRANSCODED', 'package_task', withKey]);
+  expect((await app.request(`/${withKey}/retry`, { method: 'POST' })).status).toBe(409);
+});
+
+test('workers can report that they analyze or failed', async () => {
+  const seen: string[] = [];
+  const app = createVideoRouter({} as any, { updateStatus: async (_: string, s: string) => { seen.push(s); } } as any);
+  for (const status of ['ANALYZING', 'ERROR']) {
+    const res = await app.request(`/${withKey}/status`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ status }) });
+    expect(res.status).toBe(200);
+  }
+  expect(seen).toEqual(['ANALYZING', 'ERROR']);
+});

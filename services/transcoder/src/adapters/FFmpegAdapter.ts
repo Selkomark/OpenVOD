@@ -1,7 +1,10 @@
-import { exec, spawn } from 'child_process';
+import { exec, spawn, type StdioOptions } from 'child_process';
 import { promisify } from 'util';
 
 const execAsync = promisify(exec);
+
+// ffmpeg's messages go to the container log. In a pipe that nobody reads they fill it up and ffmpeg stops for ever.
+const FFMPEG_STDIO: { stdio: StdioOptions } = { stdio: ['ignore', 'ignore', 'inherit'] };
 
 export class FFmpegAdapter {
   async getVideoHeight(videoPath: string): Promise<number> {
@@ -38,25 +41,25 @@ export class FFmpegAdapter {
   }
 
   async transcodeVideo(diskPath: string, outputPath: string, resolution: number): Promise<void> {
-    const { stdout } = await execAsync(`ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=s=x:p=0 "${diskPath}"`);
-    const dims = stdout.trim().split('x');
-    const width = parseInt(dims[0], 10) || 1920;
-    const height = parseInt(dims[1], 10) || 1080;
-    const isHorizontal = width >= height;
-    
-    // Bind resolution against the shortest core dimension cleanly dynamically preserving AR
-    const vfScale = isHorizontal ? `scale=-2:${resolution}` : `scale=${resolution}:-2`;
+    // The resolution is the shorter side. ffmpeg decides which one that is, after it has turned a phone's video upright.
+    const vfScale = `scale=w='if(gte(iw,ih),-2,${resolution})':h='if(gte(iw,ih),${resolution},-2)'`;
 
     return new Promise((resolve, reject) => {
       const ffmpeg = spawn('ffmpeg', [
+        '-v', 'error',
         '-y',
         '-i', diskPath,
+        // The first audio track only: iPhones add a spatial one that ffmpeg would pick but cannot decode
+        '-map', '0:v:0',
+        '-map', '0:a:0?',
         '-vf', vfScale,
         '-c:v', 'libx264',
+        // Browsers do not play the 10-bit video of HDR recordings
+        '-pix_fmt', 'yuv420p',
         '-preset', 'veryfast',
         '-c:a', 'aac',
         outputPath
-      ]);
+      ], FFMPEG_STDIO);
 
       ffmpeg.on('close', (code) => {
         if (code === 0) resolve();
@@ -74,13 +77,14 @@ export class FFmpegAdapter {
       const timeStr = `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toFixed(3).padStart(6, '0')}`;
       
       const ffmpeg = spawn('ffmpeg', [
+        '-v', 'error',
         '-ss', timeStr,
         '-i', diskPath,
         '-vframes', '1',
         '-q:v', '2',
         '-y',
         outputPath
-      ]);
+      ], FFMPEG_STDIO);
 
       ffmpeg.on('close', (code) => {
         if (code === 0) resolve();

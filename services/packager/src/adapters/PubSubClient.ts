@@ -1,5 +1,10 @@
 import { PubSub, Subscription } from '@google-cloud/pubsub';
 
+// All services start together, so another one may create the same thing between our check and our create
+const ignoreAlreadyExists = (err: any) => {
+  if (err?.code !== 6) throw err; // 6 = ALREADY_EXISTS
+};
+
 export class PubSubClient {
   private pubsub: PubSub;
   private projectId: string;
@@ -17,7 +22,7 @@ export class PubSubClient {
     const [topicExists] = await topic.exists();
     if (!topicExists) {
       console.log(`Topic '${topicName}' missing, creating it...`);
-      await topic.create();
+      await topic.create().catch(ignoreAlreadyExists);
     }
 
     const dlqTopicName = `${topicName}_dlq`;
@@ -25,7 +30,7 @@ export class PubSubClient {
     const [dlqExists] = await dlqTopic.exists();
     if (!dlqExists) {
       console.log(`DLQ Topic '${dlqTopicName}' missing, creating it...`);
-      await dlqTopic.create();
+      await dlqTopic.create().catch(ignoreAlreadyExists);
     }
 
     const fqDlqTopic = `projects/${this.projectId}/topics/${dlqTopicName}`;
@@ -38,7 +43,7 @@ export class PubSubClient {
           deadLetterTopic: fqDlqTopic,
           maxDeliveryAttempts: 5,
         }
-      });
+      }).catch(ignoreAlreadyExists);
       console.log(`Subscription '${subName}' created successfully.`);
     } else {
       console.log(`Subscription '${subName}' already exists.`);

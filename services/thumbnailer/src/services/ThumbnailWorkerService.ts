@@ -16,9 +16,11 @@ export class ThumbnailWorkerService {
     const subscription = await this.pubSubClient.ensureTopicAndSub('thumbnail_task', 'thumbnail_worker_sub');
 
     subscription.on('message', async (message) => {
+      let failedId: string | null = null;
       try {
         const payload = JSON.parse(message.data.toString());
         const { videoId, diskPath, targetResolutions = [1080] } = payload;
+        failedId = videoId;
         
         console.log(`Generating sequential thumbnails for video: ${videoId}`);
         await this.apiClient.updateStatus(videoId, 'THUMBNAILING');
@@ -50,7 +52,8 @@ export class ThumbnailWorkerService {
         message.ack();
       } catch (err: any) {
         console.error('Thumbnail generation failed!', err);
-        message.nack();
+        if (failedId) await this.apiClient.updateStatus(failedId, 'ERROR', 'The preview pictures could not be made.');
+        message.ack();
       }
     });
   }
