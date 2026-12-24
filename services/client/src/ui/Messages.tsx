@@ -46,7 +46,7 @@ export function MessagesProvider({ children }: { children: ReactNode }) {
   return (
     <Context.Provider value={messages}>
       {children}
-      <div role="status" className="pointer-events-none fixed inset-x-0 bottom-[calc(88px+env(safe-area-inset-bottom))] z-40 flex justify-center px-4 md:bottom-6">
+      <div role="status" className="pointer-events-none fixed inset-x-0 bottom-[calc(88px+var(--saving-line)+env(safe-area-inset-bottom))] z-40 flex justify-center px-4 md:bottom-6">
         {note && (
           <div
             key={note.key}

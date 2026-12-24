@@ -1,11 +1,14 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation, useMatch, useNavigate, useOutletContext, useSearchParams } from 'react-router';
 import { useLibrary } from './library/useLibrary';
 import { isBusy } from './library/status';
+import { summarizeDownloads } from './saving/summarize';
+import { useDownloads } from './saving/useDownloads';
 import { useUploads } from './upload/useUploads';
 import { summarize } from './upload/summarize';
 import { Icon, Logo, type IconName } from './ui/Icon';
 import { PlaylistNameDialog } from './ui/PlaylistDialogs';
+import { SaveDialog } from './ui/SaveDialog';
 
 /** What stays while the visitor moves between pages: the running uploads, and the list, so that going back shows it at once */
 interface Shared {
@@ -30,6 +33,9 @@ export function App() {
   const { refresh } = library;
   const uploads = useUploads(useCallback(() => void refresh(), [refresh]));
   const [naming, setNaming] = useState(false);
+  const [showsSaves, setShowsSaves] = useState(false);
+  const saving = summarizeDownloads(useDownloads());
+  const savingLine = saving && <button type="button" className="flex min-h-[44px] items-center gap-[10px] px-2 text-sm font-semibold hover:text-accent" onClick={() => setShowsSaves(true)}>{saving.part !== undefined && <Ring part={saving.part} />}{saving.text}</button>;
   const newPlaylist = async (name: string) => {
     const id = await library.createPlaylist(name);
     if (id) navigate(`/playlist/${id}`);
@@ -63,25 +69,31 @@ export function App() {
         </div>
       </nav>
 
-      <div className="flex min-w-0 flex-1 flex-col pb-[calc(84px+env(safe-area-inset-bottom))] md:pb-[max(40px,env(safe-area-inset-bottom))]">
-        {!editing && <TopBar uploads={uploads} library={library} />}
+      <div className="flex min-w-0 flex-1 flex-col pb-[calc(84px+var(--saving-line)+env(safe-area-inset-bottom))] md:pb-[max(40px,env(safe-area-inset-bottom))]">
+        {editing
+          ? savingLine && <div className="hidden px-[clamp(16px,2.5vw,32px)] pt-[max(20px,env(safe-area-inset-top))] md:flex">{savingLine}</div>
+          : <TopBar uploads={uploads} library={library} saving={savingLine} />}
         <Outlet context={shared} />
       </div>
 
-      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 flex bg-side px-3 pt-2 pb-[calc(8px+env(safe-area-inset-bottom))] md:hidden">
-        {[...PAGES, { to: '/upload', name: 'Uploads', icon: 'upload' as const }].map(page => (
-          <NavLink key={page.to} to={page.to} end={page.to === '/'} className={({ isActive }) => `flex min-h-[50px] flex-1 flex-col items-center justify-center gap-[3px] text-[13px] font-semibold ${isActive ? 'text-accent' : 'text-muted'}`}>
-            <Icon name={page.icon} size={24} />{page.name}
-          </NavLink>
-        ))}
-      </nav>
+      <div className="fixed inset-x-0 bottom-0 z-30 bg-side md:hidden">
+        {savingLine && <div className="saving-line flex h-[52px] items-center border-b border-line px-3 [&>button]:flex-1">{savingLine}</div>}
+        <nav aria-label="Main" className="flex px-3 pt-2 pb-[calc(8px+env(safe-area-inset-bottom))]">
+          {[...PAGES, { to: '/upload', name: 'Uploads', icon: 'upload' as const }].map(page => (
+            <NavLink key={page.to} to={page.to} end={page.to === '/'} className={({ isActive }) => `flex min-h-[50px] flex-1 flex-col items-center justify-center gap-[3px] text-[13px] font-semibold ${isActive ? 'text-accent' : 'text-muted'}`}>
+              <Icon name={page.icon} size={24} />{page.name}
+            </NavLink>
+          ))}
+        </nav>
+      </div>
+      {showsSaves && <SaveDialog onClose={() => setShowsSaves(false)} />}
       {naming && <PlaylistNameDialog title="New playlist" action="Create" onSave={newPlaylist} onClose={() => setNaming(false)} />}
     </div>
   );
 }
 
 /** Search, what is going on, and the upload button. Phones have these on their pages. */
-function TopBar({ uploads, library }: Pick<Shared, 'uploads' | 'library'>) {
+function TopBar({ uploads, library, saving }: Pick<Shared, 'uploads' | 'library'> & { saving: ReactNode }) {
   const busy = library.videos?.filter(isBusy).length ?? 0;
   const news = summarize(uploads);
 
@@ -89,6 +101,7 @@ function TopBar({ uploads, library }: Pick<Shared, 'uploads' | 'library'>) {
     <header className="hidden flex-wrap items-center gap-3 px-[clamp(16px,2.5vw,32px)] pt-[max(20px,env(safe-area-inset-top))] md:flex">
       <SearchField className="h-[46px] flex-[1_1_220px]" />
       {news && <Link to="/upload" className="flex min-h-[44px] items-center gap-[10px] px-2 text-sm font-semibold hover:text-accent">{news.part !== undefined && <Ring part={news.part} />}{news.text}</Link>}
+      {saving}
       {busy > 0 && <Link to="/videos" className="flex min-h-[44px] items-center gap-[10px] px-2 text-sm font-semibold hover:text-accent"><Ring />{busy} processing</Link>}
       <Link to="/upload" className="btn btn-accent"><Icon name="upload" />Upload</Link>
     </header>
