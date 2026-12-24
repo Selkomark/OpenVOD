@@ -28,6 +28,12 @@ export function formatDay(day: string, long = false) {
   return `${long ? name : name.slice(0, 3)} ${date}, ${year}`;
 }
 
+/** The day of a moment, where the visitor is */
+export function localDay(time: string) {
+  const date = new Date(time);
+  return [date.getFullYear(), date.getMonth() + 1, date.getDate()].map(n => String(n).padStart(2, '0')).join('-');
+}
+
 export function formatTimeLeft(seconds: number) {
   if (seconds < 60) return 'less than a minute left';
   const minutes = Math.round(seconds / 60);

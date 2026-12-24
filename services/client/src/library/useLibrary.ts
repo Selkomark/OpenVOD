@@ -100,10 +100,12 @@ export function useLibrary() {
     },
     async deleteOriginals(chosen: VideoData[]) {
       const ids = chosen.filter(v => v.has_original && isReady(v)).map(v => v.id);
-      if (!ids.length) return notify({ text: 'None of these has an original that can be deleted' });
+      if (!ids.length) return void notify({ text: 'None of these has an original that can be deleted' });
       const agreed = await confirm({
         title: ids.length === 1 ? 'Delete the original file?' : `Delete ${ids.length} original files?`,
-        text: 'You can keep watching and downloading the copies, but the original in full quality is gone. This can not be undone.',
+        text: chosen.every(v => v.copied_at || !v.has_original)
+          ? 'You can keep watching and downloading the copies. The original in full quality is then only on the second disk. This can not be undone.'
+          : 'You can keep watching and downloading the copies, but the original in full quality is gone. This can not be undone.',
         action: ids.length === 1 ? 'Delete original' : 'Delete originals',
       });
       if (!agreed) return;

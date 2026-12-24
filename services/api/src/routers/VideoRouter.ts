@@ -19,7 +19,7 @@ const HeartbeatSchema = z.object({ resolution: z.number().int().positive(), done
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
-export function createVideoRouter(videoController: VideoController, videoRepo: VideoRepository, pubSubAdapter: PubSubAdapter | undefined, library: LibraryService, transcoding: TranscodeProgress) {
+export function createVideoRouter(videoController: VideoController, videoRepo: VideoRepository, pubSubAdapter: PubSubAdapter | undefined, library: LibraryService, transcoding: TranscodeProgress, onPublished = () => {}) {
   const router = prepare(new Hono());
 
   // Sends the queue event of a stopped step again. The status is set first: a quick worker must not be overwritten.
@@ -70,6 +70,8 @@ export function createVideoRouter(videoController: VideoController, videoRepo: V
             await pubSubAdapter.publishEvent('thumbnail_task', { videoId: id, diskPath, targetResolutions });
         }
     }
+
+    if (status === 'PUBLISHED') onPublished();
 
     return c.json({ success: true });
   });

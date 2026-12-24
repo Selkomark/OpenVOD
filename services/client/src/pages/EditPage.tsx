@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useBlocker, useLocation, useNavigate, useParams } from 'react-router';
 import { editVideo, fetchVideo, NotFoundError, originalUrl, uploadCover, type VideoData } from '../api';
 import { useShared } from '../App';
-import { formatSize } from '../format';
+import { formatDay, formatSize, localDay } from '../format';
 import { isReady } from '../library/status';
 import { Icon } from '../ui/Icon';
 import { useMessages } from '../ui/Messages';
@@ -115,14 +115,14 @@ function EditForm({ video, hasOriginal }: { video: VideoData; hasOriginal: boole
               {hasOriginal ? (
                 <>
                   <p className="text-[15px] text-muted [overflow-wrap:anywhere]">
-                    {video.filename}, {formatSize(Number(video.size_bytes))}. {isReady(video) && 'You can delete it and keep watching the streaming copy, but this can’t be undone.'}
+                    {video.filename}, {formatSize(Number(video.size_bytes))}. {video.copied_at && `Copied to the second disk on ${formatDay(localDay(video.copied_at))}. `}{isReady(video) && 'You can delete it and keep watching the streaming copy, but this can’t be undone.'}
                   </p>
                   <div className="flex flex-wrap gap-[10px] pt-[10px]">
                     <a href={originalUrl(video.id)} download className="btn btn-line"><Icon name="download" />Download original</a>
                     {isReady(video) && <button type="button" className="btn btn-line" onClick={() => library.deleteOriginals([video])}><Icon name="disk" />Delete original</button>}
                   </div>
                 </>
-              ) : <p className="text-[15px] text-muted [overflow-wrap:anywhere]">{video.filename} was deleted. The copies for watching and downloading are still there.</p>}
+              ) : <p className="text-[15px] text-muted [overflow-wrap:anywhere]">{video.filename} was deleted{video.copied_at && ', and is only on the second disk now'}. The copies for watching and downloading are still there.</p>}
             </section>
           </div>
 

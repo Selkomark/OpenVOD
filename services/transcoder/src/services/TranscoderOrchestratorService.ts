@@ -23,7 +23,7 @@ export class TranscoderOrchestratorService {
         await this.apiClient.updateStatus(payload.videoId, 'TRANSCODING');
 
         const originalHeight = await this.ffmpegAdapter.getVideoHeight(payload.diskPath);
-        const targets = sizesFor(originalHeight);
+        const targets = sizesFor(originalHeight, await this.apiClient.getHighestQuality());
         console.log(`[Orchestrator] Source height=${originalHeight}, targets=${JSON.stringify(targets)}`);
 
         await this.apiClient.postRenditionTargets(payload.videoId, targets);

@@ -164,6 +164,11 @@ export class VideoRepository {
     await this.db.updateTable('videos').set({ original_deleted_at: new Date() }).where('id', '=', id).execute()
   }
 
+  /** The name of the copy on the second disk, or null when it is gone */
+  async setCopied(id: string, name: string | null) {
+    await this.db.updateTable('videos').set({ copied_at: name ? new Date() : null, copy_name: name }).where('id', '=', id).execute()
+  }
+
   async moveToTrash(ids: string[], at: Date) {
     const rows = await this.db.updateTable('videos').set({ deleted_at: at })
       .where('id', 'in', ids).where('deleted_at', 'is', null).returning('id').execute()

@@ -23,6 +23,13 @@ export class ApiClient {
     await this.post(`/${videoId}/heartbeat`, { resolution, done });
   }
 
+  /** The largest copy that the visitor wants to keep, or null. Fails without an answer, so that the task is tried again. */
+  async getHighestQuality(): Promise<number | null> {
+    const res = await fetch(new URL('/api/settings', this.baseUrl));
+    if (!res.ok) throw new Error(`The settings could not be read (${res.status})`);
+    return ((await res.json()) as { highest_quality: number | null }).highest_quality;
+  }
+
   async updateStatus(videoId: string, status: string, details?: string): Promise<void> {
     const payload: any = { status };
     if (details) payload.details = details;

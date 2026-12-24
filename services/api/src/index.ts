@@ -26,6 +26,11 @@ import { SettingsRepository } from './repositories/SettingsRepository';
 import { AwakeService } from './services/AwakeService';
 import { AwakeController } from './controllers/AwakeController';
 import { createAwakeRouter } from './routers/AwakeRouter';
+import { SecondDiskAdapter } from './adapters/SecondDiskAdapter';
+import { SecondDiskService } from './services/SecondDiskService';
+import { SettingsService } from './services/SettingsService';
+import { SettingsController } from './controllers/SettingsController';
+import { createSettingsRouter } from './routers/SettingsRouter';
 import { onlyFromOwnPages } from './routers/answers';
 
 const app = new Hono();
@@ -51,13 +56,18 @@ const transcoding = new TranscodeProgress();
 const watchingRepo = new WatchingRepository(db);
 const library = new LibraryService(videoRepo, storageAdapter, transcoding, watchingRepo);
 const watching = new WatchingController(new WatchingService(videoRepo, watchingRepo), new PlaylistService(new PlaylistRepository(db)));
-const videoRouter = createVideoRouter(videoController, videoRepo, pubSubAdapter, library, transcoding);
+const settingsRepo = new SettingsRepository(db);
+// Only set by docker-compose.second-disk.yml
+const secondDiskPath = process.env.SECOND_DISK_PATH;
+const secondDisk = new SecondDiskService(secondDiskPath ? new SecondDiskAdapter(secondDiskPath) : undefined, videoRepo, storageAdapter, settingsRepo);
+const videoRouter = createVideoRouter(videoController, videoRepo, pubSubAdapter, library, transcoding, () => void secondDisk.copySoon());
 
 const uploadService = new UploadService(videoRepo, pubSubAdapter, storageRoot);
 const cleanUp = async () => {
   await uploadService.removeAbandoned().catch(err => console.error('Could not remove abandoned uploads:', err));
   await library.emptyExpired().catch(err => console.error('Could not empty the trash:', err));
   await library.sweepPurged().catch(err => console.error('Could not remove the files of deleted videos:', err));
+  await secondDisk.copySoon().catch(err => console.error('Could not copy to the second disk:', err));
 };
 cleanUp();
 setInterval(cleanUp, 60 * 60 * 1000);
@@ -69,7 +79,8 @@ app.route('/api/uploads', createUploadRouter(uploadService));
 app.route('/api/videos', videoRouter);
 app.route('/api', createLibraryRouter(new LibraryController(library)));
 app.route('/api', createWatchingRouter(watching));
-app.route('/api', createAwakeRouter(new AwakeController(new AwakeService(new SettingsRepository(db)))));
+app.route('/api', createAwakeRouter(new AwakeController(new AwakeService(settingsRepo))));
+app.route('/api', createSettingsRouter(new SettingsController(new SettingsService(settingsRepo), secondDisk)));
 
 app.get('/health', (c) => c.json({ status: 'ok' }));
 

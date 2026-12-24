@@ -3,6 +3,9 @@ import { fetchAwake, setAwake, type Awake } from '../api';
 import { useMessages } from '../ui/Messages';
 import { Page, PageTitle, SectionTitle } from '../ui/Page';
 import { Switch } from '../ui/Switch';
+import { HighestQuality } from '../settings/HighestQuality';
+import { SecondDiskPart } from '../settings/SecondDiskPart';
+import { Space } from '../settings/Space';
 import { usePageTitle } from './usePageTitle';
 
 export function SettingsPage() {
@@ -10,6 +13,9 @@ export function SettingsPage() {
   return (
     <Page className="max-w-[760px]">
       <PageTitle>Settings</PageTitle>
+      <Space />
+      <HighestQuality />
+      <SecondDiskPart />
       <KeepAwake />
     </Page>
   );

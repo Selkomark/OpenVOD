@@ -31,6 +31,8 @@ export interface VideoData {
   size_bytes: string;
   status: VideoStatus;
   has_original: boolean;
+  /** When the original was copied to the second disk */
+  copied_at: string | null;
   /** Folder of the playlists */
   stream_path: string;
   /** The number of a preview picture, "own:…" for an own picture, or null for the first preview picture */
@@ -118,6 +120,29 @@ export const deletePlaylist = (id: string) => request(`/playlists/${id}`, 'DELET
 export const addToPlaylist = (id: string, ids: string[]) => request(`/playlists/${id}/videos`, 'POST', { ids });
 export const removeFromPlaylist = (id: string, ids: string[]) => request(`/playlists/${id}/videos/remove`, 'POST', { ids });
 export const orderPlaylist = (id: string, ids: string[]) => request(`/playlists/${id}/order`, 'PUT', { ids });
+
+export interface Settings {
+  /** Null: as large as the video */
+  highest_quality: number | null;
+}
+
+export const fetchSettings = () => request<Settings>('/settings');
+export const changeSettings = (settings: Settings) => request<Settings>('/settings', 'PUT', settings);
+
+export interface SecondDisk {
+  /** off: no folder is set. new: never used. missing: not connected, or another disk. */
+  state: 'off' | 'new' | 'ready' | 'missing';
+  disk: { total: number; free: number } | null;
+  copied: number;
+  waiting: number;
+  last_copied_at: string | null;
+  copying: { id: string; percent: number } | null;
+  error: string | null;
+}
+
+export const fetchSecondDisk = () => request<SecondDisk>('/second-disk');
+export const acceptSecondDisk = () => request<SecondDisk>('/second-disk/use', 'POST');
+export const copyToSecondDisk = () => request<SecondDisk>('/second-disk/copy', 'POST');
 
 /** Keeping the Mac awake. Only a helper on the Mac itself can do that, and it follows this setting. */
 export interface Awake {

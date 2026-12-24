@@ -37,6 +37,8 @@ export function videoView(video: Video, progress?: Progress & Partial<ReturnType
     deleted_at: video.deleted_at ?? null,
     /** False once the visitor has deleted it */
     has_original: !video.original_deleted_at,
+    /** When the original was copied to the second disk */
+    copied_at: video.copied_at ?? null,
     metadata,
     stream_path: streamPath(video),
     cover: video.cover ?? null,

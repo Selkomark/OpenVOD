@@ -33,6 +33,9 @@ export interface VideosTable {
   deleted_at: Date | null;
   /** Set once only the copies for streaming and saving are left */
   original_deleted_at: Date | null;
+  /** Set while there is a copy of the original on the second disk */
+  copied_at: Date | null;
+  copy_name: string | null;
 }
 
 export interface PurgedVideosTable {
