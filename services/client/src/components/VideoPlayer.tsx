@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import '@vidstack/react/player/styles/default/theme.css';
 import '@vidstack/react/player/styles/default/layouts/video.css';
 import { MediaPlayer, MediaProvider, isDASHProvider, type MediaPlayerInstance } from '@vidstack/react';
@@ -22,6 +22,14 @@ interface Props {
 
 // The layout with large buttons for fingers, also on a phone on its side. A mouse gets the other one in a small window too.
 const isSmall = ({ width, height }: { width: number; height: number }) => width < 576 || (height < 380 && window.matchMedia('(pointer: coarse)').matches);
+
+/**
+ * For DASH the player says that it can play once it has read the manifest. It would then jump and start before
+ * there is any video, which makes dash.js lose the jump or hang. The browser says it again when it is true.
+ */
+function ignoreEarlyCanPlay(event: Event) {
+  if (!event.isTrusted && event.target instanceof HTMLVideoElement && event.target.readyState < HTMLMediaElement.HAVE_FUTURE_DATA) event.stopImmediatePropagation();
+}
 
 const videoIn = (player: RefObject<MediaPlayerInstance>) => player.current?.el?.querySelector('video');
 
@@ -66,6 +74,11 @@ export function VideoPlayer({ player, src, videoId, title, position, onEnded }: 
     });
     return () => { current = false; };
   }, [videoId, src, position.start]);
+
+  useLayoutEffect(() => {
+    document.addEventListener('canplay', ignoreEarlyCanPlay, true);
+    return () => document.removeEventListener('canplay', ignoreEarlyCanPlay, true);
+  }, []);
 
   const unlock = (instance: any) => {
     if (Object.keys(keys.current).length) instance?.setProtectionData({ 'org.w3.clearkey': { clearkeys: { ...keys.current } } });
