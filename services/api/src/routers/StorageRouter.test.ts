@@ -12,7 +12,7 @@ let root: string, app: Hono;
 beforeAll(async () => {
   root = await fs.mkdtemp(path.join(os.tmpdir(), 'storage-'));
   for (const file of [`packaged/${ID}/${V}/1080p/1.mp4`, `packaged/${ID}/${V}/master.m3u8`, `packaged/${ID}/${V}/manifest.mpd`,
-    `packaged/${ID}/1080p.mp4`, `packaged/${ID}/master.m3u8`, `thumbnails/${ID}/144p/01.jpeg`,
+    `packaged/${ID}/1080p.mp4`, `packaged/${ID}/master.m3u8`, `thumbnails/${ID}/144p/01.jpeg`, `covers/${ID}/${V}.jpg`,
     `ingest/${ID}.mp4`, `transcoded/${ID}/1080p.mp4`, `uploads/${ID}.json`]) {
     await fs.mkdir(path.dirname(path.join(root, file)), { recursive: true });
     await fs.writeFile(path.join(root, file), 'content');
@@ -31,6 +31,7 @@ test('a CDN may keep the pieces of a package, and nothing else', async () => {
   expect(await get(`packaged/${ID}/${V}/master.m3u8`)).toEqual([200, 'no-cache']);
   expect(await get(`packaged/${ID}/${V}/manifest.mpd`)).toEqual([200, 'no-cache']);
   expect(await get(`thumbnails/${ID}/144p/01.jpeg`)).toEqual([200, 'private, max-age=86400']);
+  expect(await get(`covers/${ID}/${V}.jpg`)).toEqual([200, 'private, max-age=86400']);
 });
 
 test('videos packaged before still play, uncached', async () => {

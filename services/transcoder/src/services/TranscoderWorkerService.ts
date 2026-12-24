@@ -22,14 +22,15 @@ export class TranscoderWorkerService {
       
       message.ack();
 
-      const heartbeat = setInterval(() => this.apiClient.heartbeat(payload.videoId), 30_000);
+      let done = 0;
+      const heartbeat = setInterval(() => this.apiClient.heartbeat(payload.videoId, payload.resolution, done), 5_000);
       try {
         const outputDir = path.join(this.storageRootPath, 'transcoded', payload.videoId);
         await fs.mkdir(outputDir, { recursive: true });
         // Force output to .mp4 container for Shaka-packager compatibility
         const outputPath = path.join(outputDir, `${payload.resolution}p.mp4`);
 
-        await this.ffmpegAdapter.transcodeVideo(payload.diskPath, outputPath, payload.resolution);
+        await this.ffmpegAdapter.transcodeVideo(payload.diskPath, outputPath, payload.resolution, part => { done = part; });
         console.log(`Successfully transcoded ${payload.resolution}p`);
 
         await this.apiClient.postRenditionComplete(payload.videoId, payload.resolution);

@@ -1,0 +1,19 @@
+# Copies the originals to a folder on a second disk. Off by default.
+#
+# Make a folder on the disk, put these two lines in a file called .env next to this one, and run `docker compose up -d --build`:
+#
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.second-disk.yml
+#   SECOND_DISK=/mnt/backup/vod
+#
+# Then open the settings of vod and choose "Use this folder". With these lines vod only starts while the disk is connected.
+services:
+  api:
+    volumes:
+      - type: bind
+        source: ${SECOND_DISK:?Set SECOND_DISK to a folder on the second disk}
+        target: /app/second-disk
+        bind:
+          # Never makes the folder on the server's own disk when the second one is not connected
+          create_host_path: false
+    environment:
+      SECOND_DISK_PATH: /app/second-disk

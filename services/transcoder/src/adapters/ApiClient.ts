@@ -18,9 +18,16 @@ export class ApiClient {
     }
   }
 
-  /** Tells that a long step is still running */
-  async heartbeat(videoId: string): Promise<void> {
-    await this.post(`/${videoId}/heartbeat`, {});
+  /** Tells that a long step is still running, and how much of this size is done (0 to 1) */
+  async heartbeat(videoId: string, resolution: number, done: number): Promise<void> {
+    await this.post(`/${videoId}/heartbeat`, { resolution, done });
+  }
+
+  /** The largest copy that the visitor wants to keep, or null. Fails without an answer, so that the task is tried again. */
+  async getHighestQuality(): Promise<number | null> {
+    const res = await fetch(new URL('/api/settings', this.baseUrl));
+    if (!res.ok) throw new Error(`The settings could not be read (${res.status})`);
+    return ((await res.json()) as { highest_quality: number | null }).highest_quality;
   }
 
   async updateStatus(videoId: string, status: string, details?: string): Promise<void> {
