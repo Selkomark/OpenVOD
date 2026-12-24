@@ -12,7 +12,7 @@ async function request(path: string, init?: RequestInit) {
   return answer;
 }
 
-export const createUpload = async (file: File): Promise<string> =>
+export const createUpload = async (file: { name: string; size: number; type: string }): Promise<string> =>
   (await request('', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

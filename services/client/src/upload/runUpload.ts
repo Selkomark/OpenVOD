@@ -18,37 +18,22 @@ const LONGEST_WAIT = 30_000;
 const canRecover = (err: unknown) =>
   err instanceof RequestError && (err.status === 0 || err.status === 408 || err.status === 409 || err.status === 429 || err.status >= 500);
 
-interface Options {
-  transport: Transport;
+interface Patience {
   signal: AbortSignal;
-  onProgress: (bytes: number) => void;
   /** True while the connection is lost and the upload waits to try again */
   onWaiting: (waiting: boolean) => void;
   /** Resolves after `ms`, and not before the browser is online */
   wait: (ms: number) => Promise<void>;
 }
 
-/** Sends the rest of the file and finishes the upload. Goes on from whatever the API already has. */
-export async function runUpload(id: string, file: Blob, { transport, signal, onProgress, onWaiting, wait }: Options) {
+/** Does the work again, after growing waits, until it succeeds or gets an answer that will not change */
+export async function retrying<T>(work: (progressed: () => void) => Promise<T>, { signal, onWaiting, wait }: Patience): Promise<T> {
   let failures = 0;
   for (;;) {
     try {
-      let offset = await transport.offset(id);
-      while (offset < file.size) {
-        signal.throwIfAborted();
-        onProgress(offset);
-        const from = offset;
-        offset = await transport.send(id, from, file.slice(from, from + PIECE), sent => {
-          onWaiting(false);
-          onProgress(from + sent);
-        }, signal);
-        failures = 0;
-      }
-      signal.throwIfAborted();
-      onProgress(file.size);
-      const video = await transport.finish(id);
+      const result = await work(() => { failures = 0; });
       onWaiting(false);
-      return video;
+      return result;
     } catch (err) {
       signal.throwIfAborted();
       if (!canRecover(err)) throw err;
@@ -57,4 +42,30 @@ export async function runUpload(id: string, file: Blob, { transport, signal, onP
       signal.throwIfAborted();
     }
   }
+}
+
+interface Options extends Patience {
+  transport: Transport;
+  onProgress: (bytes: number) => void;
+}
+
+/** Sends the rest of the file and finishes the upload. Goes on from whatever the API already has. */
+export function runUpload(id: string, file: Blob, { transport, onProgress, ...patience }: Options) {
+  const { signal, onWaiting } = patience;
+  return retrying(async (progressed) => {
+    let offset = await transport.offset(id);
+    while (offset < file.size) {
+      signal.throwIfAborted();
+      onProgress(offset);
+      const from = offset;
+      offset = await transport.send(id, from, file.slice(from, from + PIECE), sent => {
+        onWaiting(false);
+        onProgress(from + sent);
+      }, signal);
+      progressed();
+    }
+    signal.throwIfAborted();
+    onProgress(file.size);
+    return transport.finish(id);
+  }, patience);
 }

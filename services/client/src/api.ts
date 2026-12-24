@@ -119,6 +119,16 @@ export const addToPlaylist = (id: string, ids: string[]) => request(`/playlists/
 export const removeFromPlaylist = (id: string, ids: string[]) => request(`/playlists/${id}/videos/remove`, 'POST', { ids });
 export const orderPlaylist = (id: string, ids: string[]) => request(`/playlists/${id}/order`, 'PUT', { ids });
 
+/** Keeping the Mac awake. Only a helper on the Mac itself can do that, and it follows this setting. */
+export interface Awake {
+  enabled: boolean;
+  /** Null when no helper has reported in the last minutes */
+  helper: { on_power: boolean; awake: boolean } | null;
+}
+
+export const fetchAwake = () => request<Awake>('/awake');
+export const setAwake = (enabled: boolean) => request<Awake>('/awake', 'PUT', { enabled });
+
 export async function retryVideo(id: string) {
   const res = await fetch(`/api/videos/${id}/retry`, { method: 'POST' });
   // 409: it went on by itself in the meantime

@@ -19,6 +19,7 @@ const PATHS = {
   down: 'M12 5v14M6 13l6 6 6-6',
   list: 'M4 6h16M4 12h16M4 18h9',
   flag: 'M6 21V4h12l-3 4 3 4H6',
+  settings: 'M4 7h9M19 7h1M4 17h1M11 17h9M19 7a3 3 0 1 1-6 0a3 3 0 0 1 6 0M11 17a3 3 0 1 1-6 0a3 3 0 0 1 6 0',
   play: 'M7 4l13 8-13 8z',
 } as const;
 

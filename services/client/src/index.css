@@ -95,6 +95,7 @@ html.player-fills-page body {
   --media-brand: theme('colors.accent');
   --media-focus-ring-color: theme('colors.accent');
   --video-font-family: Figtree, sans-serif;
+  --video-sm-button-size: 44px;
 }
 
 /* Room for the back button of the page, which is on top of the player on phones */

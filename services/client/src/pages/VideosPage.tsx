@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { downloadUrl, fetchStorageUse, type StorageUse, type VideoData } from '../api';
+import { fetchStorageUse, type StorageUse, type VideoData } from '../api';
 import { SearchField, useShared } from '../App';
 import { formatDay, formatDuration, formatSize } from '../format';
-import { download } from '../library/download';
 import { newestFirst, searchVideos } from '../library/search';
 import { describeStep, hasFailed, isBusy, isReady } from '../library/status';
 import { Cover } from '../ui/Cover';
 import { Icon } from '../ui/Icon';
 import { Bar, Loading, Page, PageTitle } from '../ui/Page';
+import { keepsInPhotos, SaveButton } from '../ui/SaveDialog';
 import { PlaylistPicker } from '../ui/PlaylistDialogs';
 import { VideoMenu } from '../ui/VideoMenu';
 import { NothingYet, Unreachable } from './HomePage';
@@ -63,6 +63,7 @@ export function VideosPage() {
         <div className="flex w-full items-center justify-between md:w-auto">
           <PageTitle>Videos</PageTitle>
           <div className="flex items-center gap-1 md:hidden">
+            {!selecting && <Link to="/settings" aria-label="Settings" className="icon-btn"><Icon name="settings" size={22} /></Link>}
             {!selecting && <Link to="/trash" aria-label="Trash" className="icon-btn"><Icon name="trash" size={22} /></Link>}
             {videos.length > 0 && <button type="button" className="btn px-2 text-accent" onClick={() => (selecting ? stop() : setSelecting(true))}>{selecting ? 'Done' : 'Select'}</button>}
           </div>
@@ -84,7 +85,7 @@ export function VideosPage() {
               <>
                 <span className="w-full pr-2 font-bold md:w-auto" role="status">{picked.length} selected</span>
                 <button type="button" className="btn btn-line" onClick={() => setPicking(true)}><Icon name="plus" />Add to playlist</button>
-                <button type="button" className="btn btn-line" disabled={!picked.some(isReady)} onClick={() => void download(picked.filter(isReady).map(v => downloadUrl(v.id)))}><Icon name="download" />Download</button>
+                <SaveButton videos={picked.filter(isReady)} className="btn btn-line"><Icon name="download" />{keepsInPhotos ? 'Save' : 'Download'}</SaveButton>
                 <button type="button" className="btn btn-line" disabled={!picked.some(v => isReady(v) && v.has_original)} onClick={() => library.deleteOriginals(picked)}><Icon name="disk" />Delete originals</button>
                 <button type="button" className="btn btn-line" onClick={() => { void library.trash(picked.map(v => v.id)); stop(); }}><Icon name="trash" />Move to trash</button>
                 <button type="button" className="btn btn-plain hidden md:inline-flex" onClick={() => setChosen([])}>Clear</button>

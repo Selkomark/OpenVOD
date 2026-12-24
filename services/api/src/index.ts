@@ -22,6 +22,10 @@ import { WatchingService } from './services/WatchingService';
 import { PlaylistService } from './services/PlaylistService';
 import { WatchingController } from './controllers/WatchingController';
 import { createWatchingRouter } from './routers/WatchingRouter';
+import { SettingsRepository } from './repositories/SettingsRepository';
+import { AwakeService } from './services/AwakeService';
+import { AwakeController } from './controllers/AwakeController';
+import { createAwakeRouter } from './routers/AwakeRouter';
 import { onlyFromOwnPages } from './routers/answers';
 
 const app = new Hono();
@@ -65,6 +69,7 @@ app.route('/api/uploads', createUploadRouter(uploadService));
 app.route('/api/videos', videoRouter);
 app.route('/api', createLibraryRouter(new LibraryController(library)));
 app.route('/api', createWatchingRouter(watching));
+app.route('/api', createAwakeRouter(new AwakeController(new AwakeService(new SettingsRepository(db)))));
 
 app.get('/health', (c) => c.json({ status: 'ok' }));
 

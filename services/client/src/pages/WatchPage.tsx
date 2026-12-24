@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { MediaPlayerInstance } from '@vidstack/react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
-import { downloadUrl, fetchVideo, NotFoundError, type Playlist, type VideoData } from '../api';
+import { fetchVideo, NotFoundError, type Playlist, type VideoData } from '../api';
 import { useShared } from '../App';
 import { VideoPlayer, placeIn, playlistName, seek } from '../components/VideoPlayer';
 import { formatDay } from '../format';
@@ -10,6 +10,7 @@ import { Cover } from '../ui/Cover';
 import { Icon } from '../ui/Icon';
 import { Bar, Empty, Page, SectionTitle } from '../ui/Page';
 import { PlaylistPicker } from '../ui/PlaylistDialogs';
+import { keepsInPhotos, SaveButton } from '../ui/SaveDialog';
 import { Moments } from '../watching/Moments';
 import { usePosition } from '../watching/usePosition';
 import { NotFound } from './NotFound';
@@ -79,7 +80,7 @@ export function WatchPage() {
               ? <p className="flex flex-wrap items-center gap-3 text-muted">This video is in the trash. <Link to="/trash" className="btn btn-line">Open the trash</Link></p>
               : (
                 <div className="flex flex-wrap gap-2 md:gap-[10px]">
-                  {isReady(video) && <a href={downloadUrl(id)} download className={`${tile} md:order-3`}><Icon name="download" />Download</a>}
+                  {isReady(video) && <SaveButton videos={[video]} className={`${tile} md:order-3`}><Icon name="download" />{keepsInPhotos ? 'Save' : 'Download'}</SaveButton>}
                   <button type="button" className={`${tile} md:order-2`} onClick={() => setPicking(true)}><Icon name="plus" /><span className="md:hidden">Playlist</span><span className="hidden md:inline">Add to playlist</span></button>
                   <Link to={`/video/${id}/edit`} state={{ inApp: true }} className={`${tile} md:order-1`}><Icon name="edit" />Edit</Link>
                   <button type="button" className={`${tile} md:order-4`} onClick={async () => { if (await library.trash([id])) navigate('/'); }}><Icon name="trash" /><span className="md:hidden">Trash</span><span className="hidden md:inline">Move to trash</span></button>

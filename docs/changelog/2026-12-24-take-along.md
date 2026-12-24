@@ -1,0 +1,24 @@
+# Take along
+
+Third of four steps of the new vod.
+
+## Several uploads
+
+- **One queue per browser, one file at a time.** The list and copies of the next files, at most 4 GB, are kept in the browser, so that uploads go on after a refresh. A file without a copy has to be chosen again and then goes on where it stopped. Files behind it do not wait for that.
+- **Only one tab uploads.** Another one says so, and takes over when the first is closed.
+- An upload that the API threw away after a day starts again by itself. The API did not change.
+
+## Saving to the iPhone
+
+- A download on an iPhone goes to Files. **Only the share sheet puts a video in Photos**, and Safari opens it only right after a tap. So vod loads the video first and then asks for a second tap.
+- The video is loaded in pieces of 8 MB. A lost connection costs one piece, and the phone does not need the whole video in its memory.
+- Other devices download the file directly.
+
+## Keeping the Mac awake
+
+- vod runs in containers, which can not keep the Mac awake. `keep-awake/keep-awake.sh` does that on the Mac, with `caffeinate -s`, while the switch in the settings is on and the Mac is on power.
+- **It is not installed by itself.** `./keep-awake/keep-awake.sh install` starts it at every login, `uninstall` removes it, and `status` tells what it does.
+- It reports to the API every 20 seconds, so that the settings page can tell whether it is running.
+- **Closing the lid still puts a MacBook to sleep**, unless a display, a keyboard and a mouse are connected as well.
+
+Migration `0008_settings` adds a table for settings.

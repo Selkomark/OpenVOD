@@ -8,6 +8,7 @@ export interface Database {
   playlists: PlaylistsTable;
   playlist_videos: PlaylistVideosTable;
   moments: MomentsTable;
+  settings: SettingsTable;
 }
 
 export type VideoStatus = 'UPLOADED' | 'ANALYZING' | 'TRANSCODING' | 'TRANSCODED' | 'PACKAGING' | 'PACKAGED' | 'THUMBNAILING' | 'READY_TO_PUBLISH' | 'PUBLISHED' | 'ERROR'
@@ -75,4 +76,10 @@ export interface MomentsTable {
   /** Seconds from the start */
   at: number;
   name: string;
+}
+
+export interface SettingsTable {
+  name: string;
+  value: JSONColumnType<any>;
+  updated_at: Generated<Date>;
 }

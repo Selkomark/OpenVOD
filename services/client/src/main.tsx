@@ -7,6 +7,7 @@ import { EditPage } from './pages/EditPage.tsx'
 import { HomePage } from './pages/HomePage.tsx'
 import { NotFound } from './pages/NotFound.tsx'
 import { PlaylistPage } from './pages/PlaylistPage.tsx'
+import { SettingsPage } from './pages/SettingsPage.tsx'
 import { TrashPage } from './pages/TrashPage.tsx'
 import { UploadPage } from './pages/UploadPage.tsx'
 import { VideosPage } from './pages/VideosPage.tsx'
@@ -30,6 +31,7 @@ const router = createBrowserRouter([
       },
       { path: 'videos', element: <VideosPage /> },
       { path: 'trash', element: <TrashPage /> },
+      { path: 'settings', element: <SettingsPage /> },
       { path: 'upload', element: <UploadPage /> },
       { path: 'video/:id', element: <WatchPage /> },
       { path: 'video/:id/edit', element: <EditPage /> },

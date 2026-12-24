@@ -1,15 +1,16 @@
-import { useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation, useMatch, useNavigate, useOutletContext, useSearchParams } from 'react-router';
 import { useLibrary } from './library/useLibrary';
 import { isBusy } from './library/status';
-import { useUpload } from './upload/useUpload';
+import { useUploads } from './upload/useUploads';
+import { summarize } from './upload/summarize';
 import { Icon, Logo, type IconName } from './ui/Icon';
 import { PlaylistNameDialog } from './ui/PlaylistDialogs';
 
-/** What stays while the visitor moves between pages: the running upload, and the list, so that going back shows it at once */
+/** What stays while the visitor moves between pages: the running uploads, and the list, so that going back shows it at once */
 interface Shared {
   library: ReturnType<typeof useLibrary>;
-  upload: ReturnType<typeof useUpload>;
+  uploads: ReturnType<typeof useUploads>;
   /** Asks for a name and opens the new playlist */
   newPlaylist: () => void;
 }
@@ -23,25 +24,17 @@ const PAGES: { to: string; name: string; icon: IconName }[] = [
 
 export function App() {
   const navigate = useNavigate();
-  const onUploadPage = !!useMatch('/upload');
-  const isOnUploadPage = useRef(onUploadPage);
-  isOnUploadPage.current = onUploadPage;
   const editing = !!useMatch('/video/:id/edit');
 
   const library = useLibrary();
-  // An upload that ended while the visitor was on another page
-  const [uploadedId, setUploadedId] = useState<string | null>(null);
-  const upload = useUpload((id) => {
-    void library.refresh();
-    if (isOnUploadPage.current) navigate(`/video/${id}`, { replace: true });
-    else setUploadedId(id);
-  });
+  const { refresh } = library;
+  const uploads = useUploads(useCallback(() => void refresh(), [refresh]));
   const [naming, setNaming] = useState(false);
   const newPlaylist = async (name: string) => {
     const id = await library.createPlaylist(name);
     if (id) navigate(`/playlist/${id}`);
   };
-  const shared: Shared = { library, upload, newPlaylist: () => setNaming(true) };
+  const shared: Shared = { library, uploads, newPlaylist: () => setNaming(true) };
 
   return (
     <div className="flex min-h-dvh">
@@ -51,7 +44,7 @@ export function App() {
           <Link to="/" className="flex min-h-[44px] w-fit items-center gap-[10px] font-display text-[26px] font-bold tracking-[-0.02em] hover:text-accent"><Logo />vod</Link>
         </div>
         <div className="flex flex-col gap-1">
-          {[...PAGES, { to: '/trash', name: 'Trash', icon: 'trash' as const }].map(page => (
+          {[...PAGES, { to: '/trash', name: 'Trash', icon: 'trash' as const }, { to: '/settings', name: 'Settings', icon: 'settings' as const }].map(page => (
             <NavLink key={page.to} to={page.to} end={page.to === '/'} className={({ isActive }) => `flex min-h-[44px] items-center gap-3 rounded-xl px-3 text-[15px] font-semibold hover:text-accent ${isActive ? 'bg-line' : ''}`}>
               <Icon name={page.icon} size={20} />{page.name}
             </NavLink>
@@ -71,7 +64,7 @@ export function App() {
       </nav>
 
       <div className="flex min-w-0 flex-1 flex-col pb-[calc(84px+env(safe-area-inset-bottom))] md:pb-10">
-        {!editing && <TopBar upload={upload} library={library} uploadedId={uploadedId} onSeen={() => setUploadedId(null)} />}
+        {!editing && <TopBar uploads={uploads} library={library} />}
         <Outlet context={shared} />
       </div>
 
@@ -88,18 +81,14 @@ export function App() {
 }
 
 /** Search, what is going on, and the upload button. Phones have these on their pages. */
-function TopBar({ upload: { state, error }, library, uploadedId, onSeen }: Pick<Shared, 'upload' | 'library'> & { uploadedId: string | null; onSeen: () => void }) {
+function TopBar({ uploads, library }: Pick<Shared, 'uploads' | 'library'>) {
   const busy = library.videos?.filter(isBusy).length ?? 0;
-  const news = state
-    ? { to: '/upload', part: state.sent / state.size, text: { sending: `Uploading ${Math.floor((state.sent / state.size) * 100)}%`, waiting: 'Upload waits for the network', 'needs-file': 'Upload paused' }[state.phase] }
-    : error ? { to: '/upload', text: 'Upload failed' }
-    : uploadedId ? { to: `/video/${uploadedId}`, text: 'Uploaded' }
-    : null;
+  const news = summarize(uploads);
 
   return (
     <header className="hidden flex-wrap items-center gap-3 px-[clamp(16px,2.5vw,32px)] pt-5 md:flex">
       <SearchField className="h-[46px] flex-[1_1_220px]" />
-      {news && <Link to={news.to} onClick={onSeen} className="flex min-h-[44px] items-center gap-[10px] px-2 text-sm font-semibold hover:text-accent">{news.part !== undefined && <Ring part={news.part} />}{news.text}</Link>}
+      {news && <Link to="/upload" className="flex min-h-[44px] items-center gap-[10px] px-2 text-sm font-semibold hover:text-accent">{news.part !== undefined && <Ring part={news.part} />}{news.text}</Link>}
       {busy > 0 && <Link to="/videos" className="flex min-h-[44px] items-center gap-[10px] px-2 text-sm font-semibold hover:text-accent"><Ring />{busy} processing</Link>}
       <Link to="/upload" className="btn btn-accent"><Icon name="upload" />Upload</Link>
     </header>
