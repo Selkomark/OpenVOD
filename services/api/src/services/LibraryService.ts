@@ -95,6 +95,41 @@ export class LibraryService {
     await this.videos.forgetPurged(purged.filter(p => now - new Date(p.purged_at).getTime() > WORKERS_DONE_AFTER).map(p => p.id));
   }
 
+  /**
+   * Deletes originals, but only of videos that play without them. Of the others it returns the ids.
+   * This can not be undone.
+   */
+  async deleteOriginals(ids: string[]) {
+    const [deleted, refused]: string[][] = [[], []];
+    for (const id of ids) {
+      const video = await this.videos.getVideo(id);
+      const plays = video?.status === 'PUBLISHED' && (await this.storage.hasPackage(id, video.metadata.package ?? ''))
+        && (await this.storage.convertedSizes(id)).length > 0;
+      if (!plays) { refused!.push(id); continue; }
+      await this.storage.removeOriginal(id);
+      await this.videos.markOriginalDeleted(id);
+      deleted!.push(id);
+    }
+    this.usage = undefined;
+    return { deleted, refused };
+  }
+
+  /** The file as it was uploaded */
+  async original(id: string) {
+    const video = await this.find(id);
+    const file = await this.storage.originalFile(id);
+    if (!file) throw new RequestError(404, 'The original file was deleted');
+    return { path: file, name: video.filename };
+  }
+
+  /** The converted MP4 that every phone and computer plays, called like the video */
+  async copy(id: string) {
+    const video = await this.find(id);
+    const { keep } = splitConverted(await this.storage.convertedSizes(id));
+    if (video.status !== 'PUBLISHED' || !keep) throw new RequestError(404, 'There is no copy to download yet');
+    return { path: this.storage.convertedFile(id, keep), name: `${video.title || video.filename}.mp4` };
+  }
+
   /** Called once a video is packaged */
   async removeUnneededConverted(id: string) {
     const { remove } = splitConverted(await this.storage.convertedSizes(id));

@@ -160,6 +160,10 @@ export class VideoRepository {
     await this.db.updateTable('videos').set({ filmed_at: filmedAt }).where('id', '=', id).where('filmed_at', 'is', null).execute()
   }
 
+  async markOriginalDeleted(id: string) {
+    await this.db.updateTable('videos').set({ original_deleted_at: new Date() }).where('id', '=', id).execute()
+  }
+
   async moveToTrash(ids: string[], at: Date) {
     const rows = await this.db.updateTable('videos').set({ deleted_at: at })
       .where('id', 'in', ids).where('deleted_at', 'is', null).returning('id').execute()

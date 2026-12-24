@@ -2,32 +2,78 @@
 @tailwind components;
 @tailwind utilities;
 
+@font-face { font-family: Figtree; font-weight: 300 900; font-display: swap; src: url(./fonts/figtree-latin-ext-wght-normal.woff2) format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: Figtree; font-weight: 300 900; font-display: swap; src: url(./fonts/figtree-latin-wght-normal.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: Gabarito; font-weight: 400 900; font-display: swap; src: url(./fonts/gabarito-latin-ext-wght-normal.woff2) format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: Gabarito; font-weight: 400 900; font-display: swap; src: url(./fonts/gabarito-latin-wght-normal.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+
 @layer base {
+  html {
+    color-scheme: dark;
+    -webkit-text-size-adjust: 100%;
+  }
   body {
-    @apply bg-background text-gray-100 font-sans antialiased selection:bg-primary selection:text-white min-h-screen;
+    @apply bg-ground text-ink font-sans text-base antialiased;
+    line-height: 1.45;
     /* The page reaches under the notch (viewport-fit=cover): keep its content clear of it */
     padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
-    background-image: 
-      radial-gradient(at 0% 0%, hsla(0,0%,9%,1) 0, transparent 50%), 
-      radial-gradient(at 50% 0%, hsla(0,100%,30%,0.05) 0, transparent 50%), 
-      radial-gradient(at 100% 0%, hsla(0,0%,15%,0.3) 0, transparent 50%);
-    background-attachment: fixed;
+  }
+  h1, h2, h3 {
+    @apply font-display font-semibold;
+    text-wrap: balance;
+  }
+  :focus-visible {
+    outline: 3px solid theme('colors.accent');
+    outline-offset: 2px;
+  }
+  input[type='checkbox'] {
+    @apply h-[22px] w-[22px] shrink-0;
+    accent-color: theme('colors.accent');
   }
 }
 
 @layer components {
-  .glass-panel {
-    @apply bg-surface/40 backdrop-blur-md border border-white/10 rounded-2xl shadow-xl;
+  .btn {
+    @apply inline-flex min-h-[44px] items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 text-[15px] font-semibold;
+    transition: filter 120ms;
   }
-  
-  .btn-primary {
-    @apply px-6 py-2 bg-gradient-to-r from-primary to-secondary text-white font-medium rounded-lg 
-           transition-all duration-300 hover:shadow-lg hover:shadow-primary/30 active:scale-95 disabled:opacity-50 disabled:pointer-events-none;
+  .btn:hover:not(:disabled) { filter: brightness(1.12); }
+  .btn:disabled { @apply cursor-default opacity-55; }
+  .btn-accent { @apply bg-accent text-onaccent; }
+  .btn-line { @apply border border-line bg-raised text-ink; }
+  .btn-plain { @apply text-ink hover:text-accent; }
+  .icon-btn { @apply inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-ink hover:text-accent; }
+  .field {
+    @apply block min-h-[48px] w-full rounded-xl border border-line bg-raised px-[14px] py-[11px] text-base font-normal text-ink;
   }
+  .label { @apply flex flex-col gap-[7px] text-[15px] font-semibold; }
+  /* A larger touch area than the eye sees */
+  .tick { @apply -m-[11px] inline-flex h-11 w-11 shrink-0 items-center justify-center; }
+  .tick input {
+    @apply h-[22px] w-[22px] cursor-pointer appearance-none rounded-[7px] border-2 border-muted bg-transparent bg-center bg-no-repeat checked:border-accent checked:bg-accent indeterminate:border-accent indeterminate:bg-accent;
+  }
+  .tick input:checked { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%232b100a' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 8.5 3.2 3.2L13 4.8'/%3E%3C/svg%3E"); }
+  .tick input:indeterminate { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' stroke='%232b100a' stroke-width='2.6' stroke-linecap='round'%3E%3Cpath d='M4 8h8'/%3E%3C/svg%3E"); }
 }
 
-/* ── Video Player ────────────────────── */
-/* Video.js legacy styles removed. Vidstack handles internal styling natively. */
+/* Dialogs in the middle of the page, and as a sheet from the bottom on phones */
+dialog.box {
+  @apply m-auto w-[min(440px,calc(100vw-32px))] rounded-[22px] bg-raised p-6 text-ink;
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+}
+dialog.box::backdrop { background: rgb(12 8 14 / 72%); }
+@media (max-width: 767px) {
+  dialog.box {
+    @apply mb-0 w-full rounded-b-none rounded-t-[26px] px-5 pt-5;
+    max-width: none;
+    padding-bottom: calc(20px + env(safe-area-inset-bottom));
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  dialog.box[open] { animation: dialog-in 160ms ease-out; }
+  @keyframes dialog-in { from { transform: translateY(16px); opacity: 0; } }
+}
 
 /* The player over the whole visible page, where a phone allows no real full screen on rotation */
 .player-filling {

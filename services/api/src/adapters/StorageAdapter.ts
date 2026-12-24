@@ -52,6 +52,11 @@ export class StorageAdapter {
     for (const file of await this.originals(id)) await fs.rm(file, { force: true });
   }
 
+  async originalFile(id: string): Promise<string | null> {
+    this.check(id);
+    return (await this.originals(id))[0] ?? null;
+  }
+
   /** The converted files that are there, as the shorter side of the picture, smallest first */
   async convertedSizes(id: string): Promise<number[]> {
     this.check(id);

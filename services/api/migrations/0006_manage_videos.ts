@@ -8,7 +8,8 @@ export async function up(db: Kysely<any>): Promise<void> {
       ADD COLUMN IF NOT EXISTS description text NOT NULL DEFAULT '',
       ADD COLUMN IF NOT EXISTS filmed_at date,
       ADD COLUMN IF NOT EXISTS cover text,
-      ADD COLUMN IF NOT EXISTS deleted_at timestamptz
+      ADD COLUMN IF NOT EXISTS deleted_at timestamptz,
+      ADD COLUMN IF NOT EXISTS original_deleted_at timestamptz
   `.execute(db)
 
   await sql`UPDATE videos SET title = coalesce(nullif(regexp_replace(filename, '\\.[A-Za-z0-9]{1,5}$', ''), ''), filename) WHERE title = ''`.execute(db)
@@ -30,6 +31,7 @@ export async function down(db: Kysely<any>): Promise<void> {
       DROP COLUMN IF EXISTS description,
       DROP COLUMN IF EXISTS filmed_at,
       DROP COLUMN IF EXISTS cover,
-      DROP COLUMN IF EXISTS deleted_at
+      DROP COLUMN IF EXISTS deleted_at,
+      DROP COLUMN IF EXISTS original_deleted_at
   `.execute(db)
 }

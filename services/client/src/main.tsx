@@ -2,34 +2,36 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import { createBrowserRouter, redirect } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
-import App from './App.tsx'
-import { LibraryPage } from './pages/LibraryPage.tsx'
+import { App } from './App.tsx'
+import { EditPage } from './pages/EditPage.tsx'
+import { HomePage } from './pages/HomePage.tsx'
 import { NotFound } from './pages/NotFound.tsx'
+import { TrashPage } from './pages/TrashPage.tsx'
 import { UploadPage } from './pages/UploadPage.tsx'
-import { VideoPage } from './pages/VideoPage.tsx'
+import { VideosPage } from './pages/VideosPage.tsx'
+import { WatchPage } from './pages/WatchPage.tsx'
+import { MessagesProvider } from './ui/Messages.tsx'
 import './index.css'
 
 const router = createBrowserRouter([
   {
-    element: <App />,
+    element: <MessagesProvider><App /></MessagesProvider>,
     children: [
       {
-        // The upload opens over the library
-        element: <LibraryPage />,
-        children: [
-          {
-            index: true,
-            // The address that videos had before
-            loader: ({ request }) => {
-              const id = new URL(request.url).searchParams.get('v');
-              return id ? redirect(`/video/${encodeURIComponent(id)}`) : null;
-            },
-            HydrateFallback: () => null,
-          },
-          { path: 'upload', element: <UploadPage /> },
-        ],
+        index: true,
+        // The address that videos had before
+        loader: ({ request }) => {
+          const id = new URL(request.url).searchParams.get('v');
+          return id ? redirect(`/video/${encodeURIComponent(id)}`) : null;
+        },
+        element: <HomePage />,
+        HydrateFallback: () => null,
       },
-      { path: 'video/:id', element: <VideoPage /> },
+      { path: 'videos', element: <VideosPage /> },
+      { path: 'trash', element: <TrashPage /> },
+      { path: 'upload', element: <UploadPage /> },
+      { path: 'video/:id', element: <WatchPage /> },
+      { path: 'video/:id/edit', element: <EditPage /> },
       { path: '*', element: <NotFound /> },
     ],
   },

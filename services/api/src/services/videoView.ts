@@ -34,6 +34,8 @@ export function videoView(video: Video, progress?: Progress & Partial<ReturnType
     created_at: video.created_at,
     updated_at: video.updated_at,
     deleted_at: video.deleted_at ?? null,
+    /** False once the visitor has deleted it */
+    has_original: !video.original_deleted_at,
     metadata,
     stream_path: streamPath(video),
     cover: video.cover ?? null,

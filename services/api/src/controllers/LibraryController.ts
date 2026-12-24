@@ -31,6 +31,9 @@ export class LibraryController {
 
   moveToTrash = (body: unknown) => this.library.moveToTrash(parse(Ids, body).ids);
   restore = (body: unknown) => this.library.restore(parse(Ids, body).ids);
+  deleteOriginals = (body: unknown) => this.library.deleteOriginals(parse(Ids, body).ids);
+  original = (id: string) => this.library.original(parseId(id));
+  copy = (id: string) => this.library.copy(parseId(id));
   purge = (body: unknown) => this.library.purge(parse(Ids, body).ids);
 }
 

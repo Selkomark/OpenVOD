@@ -26,6 +26,8 @@ export interface VideosTable {
   cover: string | null;
   /** Set while the video is in the trash */
   deleted_at: Date | null;
+  /** Set once only the copies for streaming and saving are left */
+  original_deleted_at: Date | null;
 }
 
 export interface PurgedVideosTable {

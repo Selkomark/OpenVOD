@@ -195,6 +195,43 @@ describe.skipIf(!testDatabaseUrl)('library', () => {
     expect(await library.unneededConverted()).toEqual([]);
   });
 
+  test('downloads the original and the copy, in parts too, and lets no cache keep them', async () => {
+    const id = await add('Lake "1"; ä.MOV');
+    await write(`transcoded/${id}/720p.mp4`);
+    await write(`transcoded/${id}/1080p.mp4`);
+    await call('PATCH', `/videos/${id}`, { title: 'First/swim: ä' });
+    const get = (kind: string, headers = {}) => app.request(`/api/videos/${id}/${kind}`, { headers });
+
+    const copy = await get('download');
+    expect([copy.status, copy.headers.get('content-type'), copy.headers.get('cache-control'), await copy.text()]).toEqual([200, 'video/mp4', 'private, no-store', 'content']);
+    expect(copy.headers.get('content-disposition')).toBe(`attachment; filename="First swim_ _.mp4"; filename*=UTF-8''First%20swim_%20%C3%A4.mp4`);
+    expect((await get('original')).headers.get('content-disposition')).toContain(`filename*=UTF-8''Lake%20_1__%20%C3%A4.MOV`);
+
+    const part = await get('download', { Range: 'bytes=2-4' });
+    expect([part.status, part.headers.get('content-range'), await part.text()]).toEqual([206, 'bytes 2-4/7', 'nte']);
+    expect(await (await get('download', { Range: 'bytes=-2' })).text()).toBe('nt');
+    expect(await (await get('download', { Range: 'bytes=5-' })).text()).toBe('nt');
+    const beyond = await get('download', { Range: 'bytes=7-' });
+    expect([beyond.status, beyond.headers.get('content-range')]).toEqual([416, 'bytes */7']);
+    // Continues only the same file
+    const tag = copy.headers.get('etag')!;
+    expect((await get('download', { Range: 'bytes=2-', 'If-Range': tag })).status).toBe(206);
+    expect((await get('download', { Range: 'bytes=2-', 'If-Range': '"other"' })).status).toBe(200);
+    expect((await app.request(`/api/videos/..%2F..%2Fx/download`)).status).toBe(404);
+    expect((await app.request(`/api/videos/${await add('b.mp4', 'TRANSCODING')}/download`)).status).toBe(404);
+  });
+
+  test('deletes the original only of a video that plays without it', async () => {
+    const [ready, busy, broken] = [await add(), await add('b.mp4', 'TRANSCODING'), await add()];
+    for (const id of [ready, busy]) { await videos.updateMetadata(id, { package: '0123456789abcdef' }); await write(`transcoded/${id}/720p.mp4`); }
+    const { body } = await call('POST', '/originals/delete', { ids: [ready, busy, broken] });
+    expect(body).toEqual({ deleted: [ready], refused: [busy, broken] });
+    expect(await Promise.all([ready, busy, broken].map(id => exists(`ingest/${id}.mov`)))).toEqual([false, true, true]);
+    expect([await exists(`packaged/${ready}`), await exists(`transcoded/${ready}/720p.mp4`)]).toEqual([true, true]);
+    expect((await app.request(`/api/videos/${ready}/original`)).status).toBe(404);
+    expect((await call('GET', '/videos')).body.find((v: any) => v.id === ready).has_original).toBe(false);
+  });
+
   test('tells what the disk is used for', async () => {
     const id = await add();
     const { body } = await call('GET', '/storage-use');
