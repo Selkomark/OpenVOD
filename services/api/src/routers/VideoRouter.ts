@@ -9,7 +9,7 @@ import type { VideoStatus } from '../db/types';
 import type { LibraryService } from '../services/LibraryService';
 import type { TranscodeProgress } from '../services/transcodeProgress';
 import { prepare } from './answers';
-import { AUTO_RECOVERED, describeProgress, resumeFrom } from '../services/progress';
+import { AUTO_RECOVERED, describeProgress, othersActiveAt, resumeFrom } from '../services/progress';
 
 const HEX = (length: number) => z.string().regex(new RegExp(`^[0-9a-f]{${length}}$`));
 const PackageSchema = z.object({ version: HEX(16), keyId: HEX(32), key: HEX(32) });
@@ -91,11 +91,13 @@ export function createVideoRouter(videoController: VideoController, videoRepo: V
     const video = UUID.test(id) ? await videoRepo.getVideo(id) : undefined;
     if (!video) return c.json({ error: 'Not found' }, 404);
 
-    // Deadman switch / Timeout automatic recovery. A failed video waits for the visitor to try again.
+    // Deadman switch / Timeout automatic recovery. A failed video waits for the visitor to try again, and others for their turn.
     const STALL_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes
     try {
-      const timeSinceUpdate = Date.now() - new Date(video.updated_at as string | Date).getTime();
-      if (timeSinceUpdate > STALL_TIMEOUT_MS && !video.deleted_at && !['ERROR', 'READY_TO_PUBLISH', 'PUBLISHED'].includes(video.status)) {
+      const isWaiting = !video.deleted_at && !['ERROR', 'READY_TO_PUBLISH', 'PUBLISHED'].includes(video.status);
+      const activeAt = isWaiting ? othersActiveAt(id, await videoRepo.getLastActive()) : 0;
+      const timeSinceUpdate = Date.now() - Math.max(activeAt, new Date(video.updated_at as string | Date).getTime());
+      if (isWaiting && timeSinceUpdate > STALL_TIMEOUT_MS) {
         console.log(`[Recovery] Video ${id} stalled in ${video.status}.`);
         video.status = await resume(video, video.status, `${AUTO_RECOVERED} after no progress in ${video.status}`);
       }
@@ -112,7 +114,7 @@ export function createVideoRouter(videoController: VideoController, videoRepo: V
     const video = UUID.test(id) ? await videoRepo.getVideo(id) : undefined;
     if (!video) return c.json({ error: 'Not found' }, 404);
 
-    const { step, failure, stalled } = describeProgress(video, await videoRepo.getHistory(id));
+    const { step, failure, stalled } = describeProgress(video, await videoRepo.getHistory(id), Date.now(), othersActiveAt(id, await videoRepo.getLastActive()));
     if (!failure && !stalled) return c.json({ error: 'This video is not waiting for another try' }, 409);
 
     await resume(video, step, 'Another try');

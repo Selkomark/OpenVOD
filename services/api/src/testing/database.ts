@@ -9,6 +9,7 @@ import type { Database } from '../db/types';
  * A database for one test file: a new schema with all migrations, which is removed at the end.
  * Needs a Postgres server that may be written to, and never uses DATABASE_URL:
  *   TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/postgres bun test
+ * That is the one of the development setup. The finished build opens no port to its database.
  */
 export const testDatabaseUrl = process.env.TEST_DATABASE_URL;
 

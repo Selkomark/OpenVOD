@@ -1,0 +1,8 @@
+{
+  "name": "worker-kit",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "test": "bun test"
+  }
+}

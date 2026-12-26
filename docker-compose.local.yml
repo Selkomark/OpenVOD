@@ -1,0 +1,5 @@
+# Opens the page at http://localhost:5173, only for browsers on this computer. Start it with `bun run docker:local`.
+services:
+  client:
+    ports:
+      - "127.0.0.1:5173:5173"

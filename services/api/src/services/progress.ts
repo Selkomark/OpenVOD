@@ -22,11 +22,16 @@ const DONE: VideoStatus[] = ['READY_TO_PUBLISH', 'PUBLISHED'];
 const MINUTE = 60 * 1000;
 const USUAL_TIME = 2 * MINUTE;
 
+/** When a worker was last busy with another video. One is converted at a time, and meanwhile the others only wait. */
+export const othersActiveAt = (id: string, lastActive: { id: string; updated_at: Date | string }[]) =>
+  Math.max(0, ...lastActive.filter(v => v.id !== id).map(v => new Date(v.updated_at).getTime()));
+
 /** `history` is oldest first */
 export function describeProgress(
   video: { status: VideoStatus; created_at: Date | string; updated_at: Date | string },
   history: HistoryEntry[],
   now = Date.now(),
+  othersActive = 0,
 ): Progress {
   const last = history[history.length - 1];
   if (video.status === 'ERROR') {
@@ -36,9 +41,9 @@ export function describeProgress(
   if (DONE.includes(video.status)) return { step: video.status };
 
   const moved = history.filter(h => !h.details?.startsWith(AUTO_RECOVERED)).pop();
-  const moves = [new Date(moved?.timestamp ?? video.created_at).getTime()];
+  const moves = [new Date(moved?.timestamp ?? video.created_at).getTime(), othersActive];
   // These can take long, but their workers report
-  if (video.status === 'TRANSCODING' || video.status === 'PACKAGING') moves.push(new Date(video.updated_at).getTime());
+  if (['TRANSCODING', 'PACKAGING', 'THUMBNAILING'].includes(video.status)) moves.push(new Date(video.updated_at).getTime());
   return { step: video.status, stalled: now - Math.max(...moves) > USUAL_TIME };
 }
 

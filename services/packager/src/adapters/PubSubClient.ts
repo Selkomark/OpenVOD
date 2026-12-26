@@ -1,4 +1,5 @@
 import { PubSub, Subscription } from '@google-cloud/pubsub';
+import { ONE_AT_A_TIME } from '../../../worker-kit/src/queue';
 
 // All services start together, so another one may create the same thing between our check and our create
 const ignoreAlreadyExists = (err: any) => {
@@ -49,6 +50,6 @@ export class PubSubClient {
       console.log(`Subscription '${subName}' already exists.`);
     }
 
-    return this.pubsub.subscription(subName);
+    return this.pubsub.subscription(subName, ONE_AT_A_TIME);
   }
 }

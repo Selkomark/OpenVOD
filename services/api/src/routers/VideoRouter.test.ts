@@ -46,6 +46,7 @@ test('tries a failed step again, but not one that is still running', async () =>
       { status: 'PACKAGING', timestamp: new Date(), details: null },
       { status: 'ERROR', timestamp: new Date(), details: 'The video could not be prepared for streaming.' },
     ],
+    getLastActive: async () => [],
     updateStatus: async (_id: string, next: string) => { status = next; events.push(next); },
   };
   const queue = { publishEvent: async (topic: string, payload: any) => { events.push(topic, payload.videoId); } };
@@ -69,7 +70,7 @@ test('workers can report that they analyze or failed', async () => {
 test('a new package takes effect with its keys, and the player is told where it is', async () => {
   const video: any = { id: withKey, status: 'PUBLISHED', metadata: { width: 640 }, created_at: new Date(), updated_at: new Date() };
   const app = createVideoRouter({} as any, {
-    getVideo: async () => video, getHistory: async () => [], updateMetadata: async (_: string, m: any) => { video.metadata = m; },
+    getVideo: async () => video, getHistory: async () => [], getLastActive: async () => [], updateMetadata: async (_: string, m: any) => { video.metadata = m; },
   } as any);
   const path = async () => (await (await app.request(`/${withKey}`)).json() as any).stream_path;
   const store = (body: any) => app.request(`/${withKey}/package`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
@@ -119,4 +120,21 @@ test('the analyzer stores what it found, and the date apart from it', async () =
   await app.request(`/${withKey}/filmed-at`, { method: 'POST', body: '{"filmed_at":null}' });
   expect(stored.date).toBe('2026-01-02');
   expect((await app.request(`/${withoutKey}/filmed-at`, { method: 'POST', body: '{}' })).status).toBe(404);
+});
+
+test('starts a stopped video again, but not one that waits for another', async () => {
+  const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000);
+  const events: string[] = [];
+  let other = minutesAgo(1);
+  const waiting = {
+    getVideo: async () => ({ id: withKey, status: 'TRANSCODING', gcs_path: 'file:///x', metadata: {}, created_at: minutesAgo(90), updated_at: minutesAgo(60) }),
+    getHistory: async () => [], updateStatus: async () => true,
+    getLastActive: async () => [{ id: withoutKey, updated_at: other }, { id: withKey, updated_at: minutesAgo(60) }],
+  };
+  const app = createVideoRouter({} as any, waiting as any, { publishEvent: async (topic: string) => { events.push(topic); } } as any);
+  await app.request(`/${withKey}`);
+  expect(events).toEqual([]);
+  other = minutesAgo(6);
+  await app.request(`/${withKey}`);
+  expect(events).toEqual(['video_uploaded']);
 });

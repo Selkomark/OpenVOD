@@ -109,6 +109,12 @@ export class VideoRepository {
     await this.db.updateTable('videos').set({ updated_at: new Date() }).where('id', '=', id).execute()
   }
 
+  /** The two videos that last moved on or were reported on by a worker. The recovery sets videos back to UPLOADED, which is neither. */
+  async getLastActive(): Promise<{ id: string; updated_at: Date }[]> {
+    return this.db.selectFrom('videos').select(['id', 'updated_at']).where('status', '!=', 'UPLOADED')
+      .orderBy('updated_at', 'desc').limit(2).execute()
+  }
+
   async getHistory(id: string) {
     return this.db
       .selectFrom('pipeline_history')

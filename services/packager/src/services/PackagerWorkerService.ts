@@ -5,13 +5,17 @@ import path from 'path';
 import fs from 'fs/promises';
 import crypto from 'crypto';
 import { missingSizes } from './missingSizes';
+import { Attempts } from '../../../worker-kit/src/attempts';
+import { failureText } from '../../../worker-kit/src/failure';
+import { needRoom } from '../../../worker-kit/src/room';
 
 export class PackagerWorkerService {
   constructor(
     private apiClient: ApiClient,
     private pubSubClient: PubSubClient,
     private shakaAdapter: ShakaAdapter,
-    private storageRootPath: string
+    private storageRootPath: string,
+    private attempts = new Attempts()
   ) {}
 
   async start(): Promise<void> {
@@ -27,6 +31,8 @@ export class PackagerWorkerService {
         videoId = payload.videoId;
         console.log(`Executing Packaging task for video: ${videoId}`);
 
+        // First, as the video may have waited long, which the API must not take for a stop
+        await this.apiClient.heartbeat(videoId!);
         const inputDir = path.join(this.storageRootPath, 'transcoded', videoId!);
         const video = await this.apiClient.getVideo(videoId!);
         if (!video) {
@@ -42,6 +48,7 @@ export class PackagerWorkerService {
           return;
         }
 
+        await this.attempts.begin(message.id);
         await this.apiClient.updateStatus(videoId!, 'PACKAGING');
         heartbeat = setInterval(() => this.apiClient.heartbeat(videoId!), 30_000);
 
@@ -57,6 +64,9 @@ export class PackagerWorkerService {
           message.ack();
           return;
         }
+
+        const sizes = await Promise.all(mp4Files.map(async file => (await fs.stat(path.join(inputDir, file))).size));
+        await needRoom(inputDir, sizes.reduce((sum, size) => sum + size, 0));
 
         // Generate unique DRM keys for this video
         const drmKeyId = crypto.randomBytes(16).toString('hex');
@@ -119,10 +129,11 @@ export class PackagerWorkerService {
         console.error('Packaging failed!', err);
         if (outputDir) await fs.rm(outputDir, { recursive: true, force: true });
         if (videoId) {
-          await this.apiClient.updateStatus(videoId, 'ERROR', 'The video could not be prepared for streaming.');
+          await this.apiClient.updateStatus(videoId, 'ERROR', failureText('The video could not be prepared for streaming.', err));
         }
       } finally {
         clearInterval(heartbeat);
+        await this.attempts.end(message.id);
       }
       
       message.ack();

@@ -90,19 +90,43 @@ This pipeline deploys W3C ClearKey Encryption via Google's `shaka-packager`.
 
 ## Running it on your own server
 
-OpenVOD runs in Docker, on Linux as well as on macOS. This builds and starts it on [http://localhost:5173](http://localhost:5173):
+OpenVOD runs in Docker, on Linux as well as on macOS. This builds and starts it on [http://localhost:5173](http://localhost:5173), for browsers on the same computer only:
 
 ```bash
-docker compose up -d --build
+docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build
 ```
 
-To update, get the new version with `git pull` and run the same command again. Always with `--build`: the containers run finished images and do not see changed files. Uploads and downloads that are running go on after the update. Wait until no video is being converted.
+### Reaching it from other devices
+
+**OpenVOD has no sign-in**: everyone who can open it can also delete videos. So `docker compose up -d --build`, without the second file, opens no port at all. The way in is then a proxy or a tunnel that asks for a sign-in, in the same Compose network. Put it in a file called `docker-compose.override.yml`, which Compose adds by itself and git ignores:
+
+```yaml
+services:
+  tunnel:
+    image: your/tunnel
+    # The page and the API are both at this address, inside the network
+    command: ["http://client:5173"]
+    restart: unless-stopped
+```
+
+- **Use HTTPS**: browsers only allow encrypted playback, and copies of unfinished uploads, on `localhost` or over HTTPS.
+- On Linux, programs on the server itself can still reach the containers at their own addresses. Other devices in the local network can not.
+- **To look into the database**: `docker compose exec postgres psql -U postgres`. Adminer is part of the development setup.
+
+### Keeping it running
+
+To update, get the new version with `git pull` and run the command that you started it with again. Always with `--build`: the containers run finished images and do not see changed files. Uploads and downloads that are running go on after the update. Wait until no video is being converted.
 
 - **Processor**: the packager's image contains a program for x86-64. An ARM machine has to emulate it, as Docker Desktop does.
+- **Limits**: one video is converted at a time, one size after another, and others wait. That takes at most 2 processors and 2 GB of memory, and gives way to other programs. For other limits, put these lines in `.env`. When a video needs more memory, its page says so. The rest of OpenVOD may take up to 1.7 GB, and usually takes much less.
+
+  ```bash
+  CONVERT_CPUS=2
+  CONVERT_MEMORY=2g
+  ```
+
+- **Room on the disk**: a size is only converted while twice the size of the original and 2 GB more are free. Otherwise the page of the video says how much is missing.
 - **After a restart of the computer** everything starts again with Docker, unless it was stopped with `docker compose stop` or `down`. Docker Desktop has to be set to start when you sign in.
-- **Use HTTPS**: browsers only allow encrypted playback, and copies of unfinished uploads, on `localhost` or over HTTPS. Put a proxy or a tunnel in front of port 5173.
-- **OpenVOD has no sign-in**: everyone who can open it can also delete videos. Only let people you trust reach it.
-- **Close the other ports**: `docker-compose.yml` also publishes the database (5432, with a default password), the queue (8085), the API (3000) and Adminer (8080) on all network interfaces. Docker's own rules can let them through a firewall such as `ufw`. On a server, publish them on `127.0.0.1` only.
 - **Computers that go to sleep**: on macOS, `./keep-awake/keep-awake.sh install` installs a small helper that keeps the computer awake on power while the switch on the settings page is on. `uninstall` removes it. On Linux, turn off sleep in the system.
 - **On the home screen**: on an iPhone, open OpenVOD in Safari, tap Share and choose "Add to Home Screen". The icon is drawn from `services/client/icon/icon.svg` with `bun run icon`.
 - **Copies on a second disk**: off by default. Make a folder on the disk, put these lines in `.env`, run `docker compose up -d --build` and choose "Use this folder" on the settings page. The API then only starts while the disk is connected.
@@ -112,12 +136,14 @@ COMPOSE_FILE=docker-compose.yml:docker-compose.second-disk.yml
 SECOND_DISK=/mnt/backup/vod
 ```
 
+With `COMPOSE_FILE`, Compose adds no other file by itself. Put `docker-compose.local.yml` or `docker-compose.override.yml` in that line as well if you use one of them.
+
 ---
 
 ## Local Development Context
 
 ### Accessing the App
-The development setup mounts the source, so that every change shows at once. It uses the same ports and data as the finished build, so only one of them can run.
+The development setup mounts the source, so that every change shows at once. It uses the same data as the finished build, so only one of them can run. The page is on [http://localhost:5173](http://localhost:5173), Adminer on port 8080 and the database on port 5432, all of them only on this computer. A tunnel from `docker-compose.override.yml` is not part of it.
 
 ```bash
 # Install root/workspace dependencies
@@ -127,8 +153,9 @@ bun install
 # Start for development, with docker-compose.dev.yml
 bun run docker:dev
 
-# Back to the finished build
+# Back to the finished build, without any port, or open on this computer
 bun run docker:up
+bun run docker:local
 
 # Rebuild and start fresh (Reset Database & Storage), as the finished build
 bun run docker:reset

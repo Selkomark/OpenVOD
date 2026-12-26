@@ -1,15 +1,42 @@
 # Runs the finished build. docker-compose.dev.yml adds the source for development.
+#
+# No service publishes a port, as OpenVOD has no sign-in. The way in is a proxy or a tunnel in this network, at client:5173.
+# docker-compose.local.yml opens the page to browsers on this computer.
+#
+# The memory limits keep OpenVOD from taking the whole computer. memswap_limit is the same, so that nothing swaps instead.
+
+# Transcoder, packager and thumbnailer take turns with a lock on the volume `turn`, so that one of them works at a time and
+# they need this once, and not three times. Another process on the computer goes first (cpu_shares).
+x-converter: &converter
+  restart: unless-stopped
+  depends_on:
+    - pubsub-emulator
+    - api
+  volumes:
+    - ./data/storage:/app/storage
+    - turn:/app/turn
+  environment:
+    PUBSUB_EMULATOR_HOST: pubsub-emulator:8085
+    PUBSUB_PROJECT_ID: local-vod-project
+    GOOGLE_CLOUD_PROJECT: local-vod-project
+    CONVERT_CPUS: ${CONVERT_CPUS:-2}
+  cpus: ${CONVERT_CPUS:-2}
+  cpu_shares: 256
+  mem_limit: ${CONVERT_MEMORY:-2g}
+  memswap_limit: ${CONVERT_MEMORY:-2g}
+  pids_limit: 512
+
 services:
   postgres:
     restart: unless-stopped
+    mem_limit: 256m
+    memswap_limit: 256m
     image: postgres:15-alpine
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: postgres
       PGDATA: /var/lib/postgresql/data/pgdata
-    ports:
-      - "5432:5432"
     volumes:
       - ./data/database:/var/lib/postgresql/data
     healthcheck:
@@ -20,20 +47,22 @@ services:
 
   pubsub-emulator:
     restart: unless-stopped
+    mem_limit: 512m
+    memswap_limit: 512m
     image: gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators
     command: gcloud beta emulators pubsub start --host-port=0.0.0.0:8085
-    ports:
-      - "8085:8085"
     environment:
       PUBSUB_PROJECT_ID: local-vod-project
+      # It would take more than the container has
+      JAVA_TOOL_OPTIONS: -Xmx256m
 
   api:
     restart: unless-stopped
+    mem_limit: 512m
+    memswap_limit: 512m
     build:
       context: .
       dockerfile: services/api/Dockerfile
-    ports:
-      - "3000:3000"
     depends_on:
       postgres:
         condition: service_healthy
@@ -48,59 +77,36 @@ services:
 
   client:
     restart: unless-stopped
+    mem_limit: 128m
+    memswap_limit: 128m
     build:
       context: services/client
       dockerfile: Dockerfile
-    ports:
-      - "5173:5173"
 
   transcoder:
-    restart: unless-stopped
+    <<: *converter
     build:
       context: .
       dockerfile: services/transcoder/Dockerfile
-    depends_on:
-      - pubsub-emulator
-      - api
-    volumes:
-      - ./data/storage:/app/storage
-    environment:
-      PUBSUB_EMULATOR_HOST: pubsub-emulator:8085
-      PUBSUB_PROJECT_ID: local-vod-project
-      GOOGLE_CLOUD_PROJECT: local-vod-project
 
   packager:
-    restart: unless-stopped
+    <<: *converter
     build:
       context: .
       dockerfile: services/packager/Dockerfile
-    depends_on:
-      - pubsub-emulator
-      - api
-    volumes:
-      - ./data/storage:/app/storage
-    environment:
-      PUBSUB_EMULATOR_HOST: pubsub-emulator:8085
-      PUBSUB_PROJECT_ID: local-vod-project
-      GOOGLE_CLOUD_PROJECT: local-vod-project
 
   thumbnailer:
-    restart: unless-stopped
+    <<: *converter
     build:
       context: .
       dockerfile: services/thumbnailer/Dockerfile
-    depends_on:
-      - pubsub-emulator
-      - api
-    volumes:
-      - ./data/storage:/app/storage
-    environment:
-      PUBSUB_EMULATOR_HOST: pubsub-emulator:8085
-      PUBSUB_PROJECT_ID: local-vod-project
-      GOOGLE_CLOUD_PROJECT: local-vod-project
 
   analyzer:
     restart: unless-stopped
+    mem_limit: 256m
+    memswap_limit: 256m
+    cpus: 1
+    cpu_shares: 256
     build:
       context: .
       dockerfile: services/analyzer/Dockerfile
@@ -114,11 +120,5 @@ services:
       PUBSUB_PROJECT_ID: local-vod-project
       GOOGLE_CLOUD_PROJECT: local-vod-project
 
-  adminer:
-    image: adminer
-    restart: always
-    ports:
-      - "8080:8080"
-    depends_on:
-      - postgres
-
+volumes:
+  turn:
