@@ -18,5 +18,6 @@ CMD ["bun", "run", "dev"]
 FROM development AS production
 
 COPY services/transcoder/ .
+COPY services/worker-kit/ ../worker-kit/
 
 CMD ["bun", "run", "start"]

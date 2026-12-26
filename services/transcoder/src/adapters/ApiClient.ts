@@ -23,6 +23,14 @@ export class ApiClient {
     await this.post(`/${videoId}/heartbeat`, { resolution, done });
   }
 
+  /** Null when the video was deleted meanwhile */
+  async getVideo(videoId: string): Promise<{ status: string; metadata: { completed_resolutions?: number[] } } | null> {
+    const res = await fetch(`${this.baseUrl}/${videoId}`);
+    if (res.status === 404) return null;
+    if (!res.ok) throw new Error(`The API did not answer: ${res.status}`);
+    return res.json() as any;
+  }
+
   /** The largest copy that the visitor wants to keep, or null. Fails without an answer, so that the task is tried again. */
   async getHighestQuality(): Promise<number | null> {
     const res = await fetch(new URL('/api/settings', this.baseUrl));

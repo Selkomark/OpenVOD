@@ -118,6 +118,14 @@ services:
 To update, get the new version with `git pull` and run the command that you started it with again. Always with `--build`: the containers run finished images and do not see changed files. Uploads and downloads that are running go on after the update. Wait until no video is being converted.
 
 - **Processor**: the packager's image contains a program for x86-64. An ARM machine has to emulate it, as Docker Desktop does.
+- **Limits**: one video is converted at a time, one size after another, and others wait. That takes at most 2 processors and 2 GB of memory, and gives way to other programs. For other limits, put these lines in `.env`. When a video needs more memory, its page says so. The rest of OpenVOD may take up to 1.7 GB, and usually takes much less.
+
+  ```bash
+  CONVERT_CPUS=2
+  CONVERT_MEMORY=2g
+  ```
+
+- **Room on the disk**: a size is only converted while twice the size of the original and 2 GB more are free. Otherwise the page of the video says how much is missing.
 - **After a restart of the computer** everything starts again with Docker, unless it was stopped with `docker compose stop` or `down`. Docker Desktop has to be set to start when you sign in.
 - **Computers that go to sleep**: on macOS, `./keep-awake/keep-awake.sh install` installs a small helper that keeps the computer awake on power while the switch on the settings page is on. `uninstall` removes it. On Linux, turn off sleep in the system.
 - **On the home screen**: on an iPhone, open OpenVOD in Safari, tap Share and choose "Add to Home Screen". The icon is drawn from `services/client/icon/icon.svg` with `bun run icon`.

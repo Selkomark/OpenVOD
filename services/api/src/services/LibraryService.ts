@@ -4,7 +4,7 @@ import type { Video, VideoRepository } from '../repositories/VideoRepository';
 import type { WatchingRepository } from '../repositories/WatchingRepository';
 import { splitConverted } from './convertedFiles';
 import { RequestError } from './errors';
-import { describeProgress } from './progress';
+import { describeProgress, othersActiveAt } from './progress';
 import { TranscodeProgress } from './transcodeProgress';
 import { FRAMES, videoView, watchView } from './videoView';
 
@@ -36,19 +36,20 @@ export class LibraryService {
   async list() {
     const videos = await this.videos.getAllVideos();
     const histories = await this.videos.getHistories(videos.filter(v => v.status !== 'PUBLISHED').map(v => v.id));
+    const lastActive = await this.videos.getLastActive();
     const watched = new Map((await this.watching?.getAll() ?? []).map(w => [w.video_id, w]));
-    return videos.map(video => ({ ...this.view(video, histories.filter(h => h.video_id === video.id)), watch: watchView(watched.get(video.id)) }));
+    return videos.map(video => ({ ...this.view(video, histories.filter(h => h.video_id === video.id), lastActive), watch: watchView(watched.get(video.id)) }));
   }
 
   /** One video, also when it is in the trash */
   async show(video: Video) {
-    return { ...this.view(video, await this.videos.getHistory(video.id)), watch: watchView(await this.watching?.get(video.id)) };
+    return { ...this.view(video, await this.videos.getHistory(video.id), await this.videos.getLastActive()), watch: watchView(await this.watching?.get(video.id)) };
   }
 
   /** With its progress if it is not ready yet */
-  view(video: Video, history: Parameters<typeof describeProgress>[1]) {
+  view(video: Video, history: Parameters<typeof describeProgress>[1], lastActive: Parameters<typeof othersActiveAt>[1] = []) {
     if (video.status === 'PUBLISHED') return videoView(video, describeProgress(video, history));
-    const progress = describeProgress(video, history);
+    const progress = describeProgress(video, history, Date.now(), othersActiveAt(video.id, lastActive));
     const { target_resolutions = [], completed_resolutions = [] } = (video.metadata ?? {}) as any;
     const sizes = video.status === 'TRANSCODING' ? this.transcoding.describe(video.id, target_resolutions, completed_resolutions) : {};
     return videoView(video, { ...progress, ...sizes });

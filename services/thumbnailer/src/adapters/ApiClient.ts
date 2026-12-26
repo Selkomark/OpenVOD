@@ -24,6 +24,11 @@ export class ApiClient {
     await this.post(`/${videoId}/status`, payload);
   }
 
+  /** Tells that a long step is still running */
+  async heartbeat(videoId: string): Promise<void> {
+    await this.post(`/${videoId}/heartbeat`, {});
+  }
+
   async postRenditionTargets(videoId: string, targets: number[]): Promise<void> {
     await this.post(`/${videoId}/rendition-targets`, { targets });
   }

@@ -20,5 +20,6 @@ CMD ["bun", "run", "dev"]
 FROM development AS production
 
 COPY services/analyzer/ .
+COPY services/worker-kit/ ../worker-kit/
 
 CMD ["bun", "run", "start"]

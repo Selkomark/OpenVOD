@@ -69,6 +69,14 @@ describe.skipIf(!testDatabaseUrl)('library', () => {
     ]);
   });
 
+  test('knows which videos a worker was last busy with, without those that only wait to start', async () => {
+    const first = await add('a.mp4', 'TRANSCODING');
+    const second = await add('b.mp4', 'PACKAGING');
+    await add('c.mp4', 'UPLOADED');
+    await videos.touch(first);
+    expect((await videos.getLastActive()).map(v => v.id)).toEqual([first, second]);
+  });
+
   test('changes the texts and the date, and leaves files alone', async () => {
     const id = await add();
     const change = { title: '  First swim ', description: 'Cold.\nVery.', filmed_at: '2026-06-06' };

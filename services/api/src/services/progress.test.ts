@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { describeProgress, resumeFrom } from './progress';
+import { describeProgress, othersActiveAt, resumeFrom } from './progress';
 
 const now = Date.parse('2026-01-01T12:00:00Z');
 const ago = (minutes: number) => new Date(now - minutes * 60_000);
@@ -32,4 +32,13 @@ test('goes on from the step that stopped', () => {
   expect(resumeFrom('TRANSCODING').event).toBe('video_uploaded');
   expect(resumeFrom('PACKAGING').event).toBe('package_task');
   expect(resumeFrom('THUMBNAILING').event).toBe('thumbnail_task');
+});
+
+test('a video that waits for its turn is not stalled while a worker is busy with another one', () => {
+  const waiting = { status: 'TRANSCODING' as const, created_at: ago(61), updated_at: ago(60) };
+  const history = [entry('TRANSCODING', 60)];
+  const lastActive = [{ id: 'me', updated_at: ago(0) }, { id: 'other', updated_at: ago(1) }];
+  expect(describeProgress(waiting, history, now, othersActiveAt('me', lastActive)).stalled).toBe(false);
+  expect(describeProgress(waiting, history, now, othersActiveAt('me', [{ id: 'other', updated_at: ago(3) }])).stalled).toBe(true);
+  expect(othersActiveAt('me', [{ id: 'me', updated_at: ago(0) }])).toBe(0);
 });
