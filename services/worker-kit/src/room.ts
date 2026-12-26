@@ -14,6 +14,8 @@ export const checkRoom = (needed: number, free: number) => {
 
 /** Fails when the disk of this folder has no room for that many bytes, instead of filling it */
 export async function needRoom(folder: string, bytes: number) {
-  const { bavail, bsize } = await fs.statfs(folder);
-  checkRoom(bytes, bavail * bsize);
+  checkRoom(bytes, freeIn(await fs.statfs(folder)));
 }
+
+/** Free space is counted in units of `frsize`. A folder of a Mac in Docker has a `bsize` that is 256 times as large. */
+export const freeIn = ({ bavail, bsize, frsize }: { bavail: number; bsize: number; frsize?: number }) => bavail * (frsize || bsize);

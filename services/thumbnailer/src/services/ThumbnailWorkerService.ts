@@ -41,15 +41,9 @@ export class ThumbnailWorkerService {
         // We target extracting 20 frames purely from the first 30% of the video duration
         const targetDuration = duration * 0.3;
 
-        // Iterate through all target tracking resolutions and explicitly scaffold identical directory patterns
-        for (const res of targetResolutions) {
-            const thumbnailDir = path.join('/app/storage/thumbnails', videoId, `${res}p`);
-            await fs.mkdir(thumbnailDir, { recursive: true });
-
-            // Natively delegate the seqential mapping operation correctly into ffmpeg mapping vertical tracking explicitly
-            await this.ffmpegAdapter.extractThumbnailSequence(diskPath, thumbnailDir, res, targetDuration, 20);
-            console.log(`Generated explicit sequence successfully for natively targeted format: ${res}p`);
-        }
+        const sizes = (targetResolutions as number[]).map(resolution => ({ resolution, folder: path.join('/app/storage/thumbnails', videoId, `${resolution}p`) }));
+        await Promise.all(sizes.map(({ folder }) => fs.mkdir(folder, { recursive: true })));
+        await this.ffmpegAdapter.extractThumbnailSequences(diskPath, sizes, targetDuration, 20);
 
         console.log(`Successfully completed global thumbnail extraction array dynamically for: ${videoId}`);
 

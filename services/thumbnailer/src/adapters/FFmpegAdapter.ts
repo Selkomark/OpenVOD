@@ -34,23 +34,21 @@ export class FFmpegAdapter {
     }
   }
 
-  async extractThumbnailSequence(diskPath: string, outputDir: string, resolution: number, durationSecs: number, frameCount: number): Promise<void> {
+  /** Pictures from the start of the video, in all sizes at once: that reads it only once, and takes one turn */
+  async extractThumbnailSequences(diskPath: string, sizes: { folder: string; resolution: number }[], durationSecs: number, frameCount: number): Promise<void> {
+    const names = sizes.map((_, i) => `[s${i}]`);
     // The resolution is the shorter side. ffmpeg decides which one that is, after it has turned a phone's video upright.
-    const scaleArgs = `scale=w='if(gte(iw,ih),-2,${resolution})':h='if(gte(iw,ih),${resolution},-2)'`;
-
-    const fps = frameCount / durationSecs;
+    const scales = sizes.map(({ resolution }, i) => `${names[i]}scale=w='if(gte(iw,ih),-2,${resolution})':h='if(gte(iw,ih),${resolution},-2)'[o${i}]`);
 
     return runInTurn('ffmpeg', [
       '-v', 'error',
-      '-threads', threads(),
-      '-i', diskPath,
-      '-t', durationSecs.toString(),
-      '-vf', `fps=${fps},${scaleArgs}`,
-      '-filter_threads', threads(),
-      '-vframes', frameCount.toString(),
-      '-q:v', '2',
       '-y',
-      `${outputDir}/%02d.jpeg`
+      '-threads', threads(),
+      '-t', durationSecs.toString(),
+      '-i', diskPath,
+      '-filter_complex_threads', threads(),
+      '-filter_complex', [`[0:v:0]fps=${frameCount / durationSecs},split=${sizes.length}${names.join('')}`, ...scales].join(';'),
+      ...sizes.flatMap(({ folder }, i) => ['-map', `[o${i}]`, '-frames:v', frameCount.toString(), '-q:v', '2', '-threads', '1', `${folder}/%02d.jpeg`]),
     ]);
   }
 }

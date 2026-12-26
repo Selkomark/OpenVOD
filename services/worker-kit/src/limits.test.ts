@@ -4,7 +4,7 @@ import { tmpdir } from 'os';
 import path from 'path';
 import { Attempts, TooOften } from './attempts';
 import { failureText } from './failure';
-import { checkRoom, needRoom, NoRoom } from './room';
+import { checkRoom, freeIn, needRoom, NoRoom } from './room';
 import { Killed } from './turn';
 
 let folder = '';
@@ -26,6 +26,8 @@ test('keeps 2 GB of the disk free', async () => {
   const GB = 1024 ** 3;
   expect(() => checkRoom(3 * GB, 5 * GB)).not.toThrow();
   expect(() => checkRoom(3 * GB, 4.5 * GB)).toThrow('5.0 GB is needed, 4.5 GB is free');
+  expect(freeIn({ bavail: 10, bsize: 1048576, frsize: 4096 })).toBe(40960);
+  expect(freeIn({ bavail: 10, bsize: 4096 })).toBe(40960);
   await expect(needRoom(folder, Number.MAX_SAFE_INTEGER)).rejects.toBeInstanceOf(NoRoom);
 });
 
