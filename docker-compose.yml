@@ -1,4 +1,7 @@
 # Runs the finished build. docker-compose.dev.yml adds the source for development.
+#
+# No service publishes a port, as OpenVOD has no sign-in. The way in is a proxy or a tunnel in this network, at client:5173.
+# docker-compose.local.yml opens the page to browsers on this computer.
 services:
   postgres:
     restart: unless-stopped
@@ -8,8 +11,6 @@ services:
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: postgres
       PGDATA: /var/lib/postgresql/data/pgdata
-    ports:
-      - "5432:5432"
     volumes:
       - ./data/database:/var/lib/postgresql/data
     healthcheck:
@@ -22,8 +23,6 @@ services:
     restart: unless-stopped
     image: gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators
     command: gcloud beta emulators pubsub start --host-port=0.0.0.0:8085
-    ports:
-      - "8085:8085"
     environment:
       PUBSUB_PROJECT_ID: local-vod-project
 
@@ -32,8 +31,6 @@ services:
     build:
       context: .
       dockerfile: services/api/Dockerfile
-    ports:
-      - "3000:3000"
     depends_on:
       postgres:
         condition: service_healthy
@@ -51,8 +48,6 @@ services:
     build:
       context: services/client
       dockerfile: Dockerfile
-    ports:
-      - "5173:5173"
 
   transcoder:
     restart: unless-stopped
@@ -113,12 +108,3 @@ services:
       PUBSUB_EMULATOR_HOST: pubsub-emulator:8085
       PUBSUB_PROJECT_ID: local-vod-project
       GOOGLE_CLOUD_PROJECT: local-vod-project
-
-  adminer:
-    image: adminer
-    restart: always
-    ports:
-      - "8080:8080"
-    depends_on:
-      - postgres
-

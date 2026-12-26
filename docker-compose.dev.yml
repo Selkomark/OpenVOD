@@ -1,5 +1,17 @@
 # For development: mounts the source, so that every change shows at once. Start it with `bun run docker:dev`.
 services:
+  # Only for this computer: the page, the database for the tests of the API, and Adminer to look into it
+  postgres:
+    ports:
+      - "127.0.0.1:5432:5432"
+
+  adminer:
+    image: adminer
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      - postgres
+
   api:
     build:
       target: development
@@ -43,6 +55,8 @@ services:
   client:
     build:
       target: development
+    ports:
+      - "127.0.0.1:5173:5173"
     volumes:
       - ./services/client:/app
       - /app/node_modules

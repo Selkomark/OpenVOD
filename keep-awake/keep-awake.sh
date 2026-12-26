@@ -6,18 +6,37 @@
 #   keep-awake.sh status      tells what it does
 #   keep-awake.sh run         runs it in this window, without installing
 #
-# OpenVOD is expected at http://localhost:3000. For another address: VOD_API=http://localhost:4000 keep-awake.sh install
+# OpenVOD opens no port, so this asks inside its api container. It finds that by the folder that OpenVOD was started from,
+# which is the one that keep-awake is in. For another folder: VOD_FOLDER=/path/to/openvod keep-awake.sh install
 #
 # Closing the lid of a MacBook still puts it to sleep, unless a display, a keyboard and a mouse are connected as well.
 set -u
 
-API=${VOD_API:-http://localhost:3000}
+FOLDER=${VOD_FOLDER:-$(cd "$(dirname "$0")/.." && pwd -P)}
 EVERY=${VOD_EVERY:-20}
 NAME=local.vod.keep-awake
 HOME_DIR="$HOME/Library/Application Support/vod"
 SCRIPT="$HOME_DIR/keep-awake.sh"
 AGENT="$HOME/Library/LaunchAgents/$NAME.plist"
 SERVICE="gui/$(id -u)/$NAME"
+
+# macOS starts this with a short PATH that Docker is not in
+PATH="$PATH:/usr/local/bin:/opt/homebrew/bin:$HOME/.docker/bin:/Applications/Docker.app/Contents/Resources/bin"
+
+# Gives up after some seconds, as Docker can hang while it starts
+docker_soon() { perl -e 'alarm shift; exec @ARGV or exit 127' 10 docker "$@"; }
+
+# ask <path> [json]: what the API answers. Nothing when it is not there.
+ask() {
+  local api
+  api=$(docker_soon ps -q --filter label=com.docker.compose.service=api --filter "label=com.docker.compose.project.working_dir=$FOLDER" 2>/dev/null | head -1)
+  [ -n "$api" ] || return 1
+  docker_soon exec -e "ASK=$1" -e "BODY=${2:-}" "$api" bun -e '
+    const { ASK, BODY } = process.env;
+    const sent = BODY ? { method: "POST", headers: { "Content-Type": "application/json" }, body: BODY } : {};
+    console.log(await (await fetch("http://localhost:3000" + ASK, { ...sent, signal: AbortSignal.timeout(5000) })).text());
+  ' 2>/dev/null
+}
 
 on_power() { pmset -g ps | head -1 | grep -q 'AC Power'; }
 
@@ -29,7 +48,7 @@ run() {
     if on_power; then power=true; else power=false; fi
     if [ -n "$keeper" ] && kill -0 "$keeper" 2>/dev/null; then awake=true; else awake=false; keeper=''; fi
 
-    answer=$(curl -s --max-time 5 -H 'Content-Type: application/json' -d "{\"on_power\":$power,\"awake\":$awake}" "$API/api/awake/report")
+    answer=$(ask /api/awake/report "{\"on_power\":$power,\"awake\":$awake}")
     case $answer in
       '{"enabled":true}') wanted=true; misses=0 ;;
       '{"enabled":false}') wanted=false; misses=0 ;;
@@ -50,7 +69,7 @@ run() {
 
 install() {
   [ "$(uname)" = Darwin ] || { echo 'This helper is for macOS. On Linux, turn off sleep in the settings of the system.' >&2; exit 1; }
-  case $API in *[!A-Za-z0-9:/._-]*) echo 'VOD_API has characters that an address can not have.' >&2; exit 1 ;; esac
+  case $FOLDER in *[\<\>\&]*) echo 'The name of the folder has < > or &, which macOS would misread.' >&2; exit 1 ;; esac
   mkdir -p "$HOME_DIR" "$(dirname "$AGENT")"
   # A copy, so that it goes on when this folder is moved or on another branch
   if [ ! "$0" -ef "$SCRIPT" ]; then cp "$0" "$SCRIPT"; fi
@@ -62,7 +81,7 @@ install() {
 <dict>
   <key>Label</key><string>$NAME</string>
   <key>ProgramArguments</key><array><string>/bin/bash</string><string>$SCRIPT</string><string>run</string></array>
-  <key>EnvironmentVariables</key><dict><key>VOD_API</key><string>$API</string></dict>
+  <key>EnvironmentVariables</key><dict><key>VOD_FOLDER</key><string>$FOLDER</string></dict>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
 </dict>
@@ -85,10 +104,10 @@ uninstall() {
 status() {
   if launchctl print "$SERVICE" >/dev/null 2>&1; then echo 'The helper is running.'; else echo 'The helper is not running.'; fi
   if on_power; then echo 'The Mac is on power.'; else echo 'The Mac is on battery.'; fi
-  echo "OpenVOD says: $(curl -s --max-time 5 "$API/api/awake" || echo "no answer from $API")"
+  echo "OpenVOD says: $(ask /api/awake || echo "no answer. Is it started from $FOLDER?")"
 }
 
 case ${1:-} in
   run | install | uninstall | status) "$1" ;;
-  *) sed -n '2,12s/^# \{0,1\}//p' "$0"; exit 1 ;;
+  *) sed -n '2,13s/^# \{0,1\}//p' "$0"; exit 1 ;;
 esac
